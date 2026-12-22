@@ -625,8 +625,11 @@ fun RecipeDetailScreen(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("حذف الوصفة؟", fontWeight = FontWeight.Bold, color = EmeraldDark) },
-            text = { Text("متأكد إنك عايز تحذف \"${recipe.title}\" نهائياً؟", color = EmeraldSecondary) },
+            containerColor = NadiaTheme.colors.surface,
+            titleContentColor = NadiaTheme.colors.textPrimary,
+            textContentColor = NadiaTheme.colors.textSecondary,
+            title = { Text("هل تريد فعلاً حذف الوصفة؟", fontWeight = FontWeight.Bold, color = EmeraldDark) },
+            text = { Text("متأكد إنك عايز تحذف \"${recipe.title}\"؟ هتتمسح من عند كل العيلة ومش هتقدر ترجعها.", color = EmeraldSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {

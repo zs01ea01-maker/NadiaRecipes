@@ -108,6 +108,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.nadiarecipes.data.DraftRecordingStore
 import com.example.nadiarecipes.data.sync.FamilySyncManager
+import com.example.nadiarecipes.ui.screens.FamilyOnboardingScreen
+import com.example.nadiarecipes.ui.screens.FamilyQrInviteDialog
+import com.example.nadiarecipes.ui.screens.shareFamilyInvite
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Logout
 import com.example.nadiarecipes.util.AudioRecorderHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -316,25 +322,26 @@ private fun NadiaRecipesApp(
         }
     }
 
-    var familySyncEnabled by remember { mutableStateOf(FamilySyncManager.isSyncEnabled(rootContext)) }
+    var isOnboarded by remember { mutableStateOf(FamilySyncManager.isOnboarded(rootContext)) }
+    var userName by remember { mutableStateOf(FamilySyncManager.getUserName(rootContext)) }
     var familyCode by remember { mutableStateOf(FamilySyncManager.getFamilyCode(rootContext)) }
 
     val allRecipes by repository.getAllRecipes(FAMILY_CODE)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    // Real-time FREE Firestore Family Sync (text + chunked offline .m4a audio)
+    // Always-on real-time TWO-WAY Firestore sync (add, edit, AND delete across all family devices)
     val latestLocalRecipes by rememberUpdatedState(allRecipes)
-    DisposableEffect(familySyncEnabled, familyCode) {
-        if (familySyncEnabled && FamilySyncManager.isFirebaseAvailable(rootContext)) {
+    DisposableEffect(isOnboarded, familyCode) {
+        if (isOnboarded && FamilySyncManager.isFirebaseAvailable(rootContext)) {
             scope.launch {
                 val ok = FamilySyncManager.ensureSignedIn(rootContext)
                 if (ok) {
                     FamilySyncManager.startListening(
                         context = rootContext,
-                        onRecipesUpdated = { cloudPairs ->
+                        onRecipesUpdated = { cloudTriples ->
                             scope.launch {
                                 val localById = latestLocalRecipes.associateBy { it.id }
-                                for ((cloudRecipe, chunkCount) in cloudPairs) {
+                                for ((cloudRecipe, chunkCount, _) in cloudTriples) {
                                     val existing = localById[cloudRecipe.id]
                                     val localAudio = existing?.audioFilePath
                                         ?.takeIf { java.io.File(it).exists() }
@@ -366,10 +373,19 @@ private fun NadiaRecipesApp(
                                 }
                             }
                         },
+                        onRecipeRemoved = { removedId ->
+                            scope.launch {
+                                val target = latestLocalRecipes.firstOrNull { it.id == removedId }
+                                if (target != null) {
+                                    repository.deleteRecipe(target)
+                                    if (selectedRecipe?.id == removedId) selectedRecipe = null
+                                }
+                            }
+                        },
                         onError = { err ->
                             Toast.makeText(
                                 rootContext,
-                                "خطأ في مزامنة العيلة: ${err.localizedMessage ?: "تحقق من الإنترنت"}",
+                                "خطأ في المزامنة: ${err.localizedMessage ?: "تحقق من الإنترنت"}",
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -381,8 +397,6 @@ private fun NadiaRecipesApp(
         }
         onDispose { FamilySyncManager.stopListening() }
     }
-    val favoriteRecipes by repository.getFavoriteRecipes(FAMILY_CODE)
-        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     val filteredRecipes = remember(allRecipes, searchQuery) {
         val q = searchQuery.trim()
@@ -404,6 +418,22 @@ private fun NadiaRecipesApp(
     Crossfade(targetState = showSplash, label = "splash") { splash ->
         if (splash) {
             SplashScreen()
+        } else if (!isOnboarded) {
+            FamilyOnboardingScreen(
+                initialName = userName,
+                initialFamilyCode = familyCode,
+                onComplete = { enteredName, enteredCode ->
+                    FamilySyncManager.saveAccount(rootContext, enteredName, enteredCode)
+                    userName = enteredName
+                    familyCode = enteredCode
+                    isOnboarded = true
+                    scope.launch {
+                        // Upload any existing local recipes immediately on first join
+                        FamilySyncManager.pushAllLocalRecipes(rootContext, allRecipes)
+                    }
+                    Toast.makeText(rootContext, "أهلاً يا $enteredName!", Toast.LENGTH_SHORT).show()
+                }
+            )
         } else if (selectedRecipe != null) {
             RecipeDetailScreen(
                 recipe = selectedRecipe!!,
@@ -411,14 +441,14 @@ private fun NadiaRecipesApp(
                     selectedRecipe = updated
                     scope.launch {
                         repository.updateRecipe(updated)
-                        if (familySyncEnabled) FamilySyncManager.pushRecipe(rootContext, updated)
+                        FamilySyncManager.pushRecipe(rootContext, updated)
                     }
                     Toast.makeText(rootContext, "تم حفظ التعديلات", Toast.LENGTH_SHORT).show()
                 },
                 onDelete = { toDelete ->
                     scope.launch {
                         repository.deleteRecipe(toDelete)
-                        if (familySyncEnabled) FamilySyncManager.deleteRecipe(rootContext, toDelete.id)
+                        FamilySyncManager.deleteRecipe(rootContext, toDelete.id)
                     }
                     selectedRecipe = null
                 },
@@ -475,7 +505,7 @@ private fun NadiaRecipesApp(
                             scope.launch {
                                 repository.insertRecipe(recipe)
                                 selectedRecipe = recipe
-                                if (familySyncEnabled) FamilySyncManager.pushRecipe(rootContext, recipe)
+                                FamilySyncManager.pushRecipe(rootContext, recipe)
                             }
                         }
                     )
@@ -496,32 +526,11 @@ private fun NadiaRecipesApp(
                         onSelectThemeMode = onSelectThemeMode,
                         currentLanguage = currentLanguage,
                         onSelectLanguage = onSelectLanguage,
-                        familySyncEnabled = familySyncEnabled,
+                        userName = userName,
                         familyCode = familyCode,
-                        onToggleFamilySync = { enabled ->
-                            familySyncEnabled = enabled
-                            FamilySyncManager.setSyncEnabled(rootContext, enabled)
-                            if (enabled) {
-                                scope.launch {
-                                    val count = FamilySyncManager.pushAllLocalRecipes(rootContext, allRecipes)
-                                    Toast.makeText(rootContext, "تم تفعيل المزامنة ورفع $count وصفة", Toast.LENGTH_SHORT).show()
-                                }
-                            } else {
-                                FamilySyncManager.stopListening()
-                                Toast.makeText(rootContext, "تم إيقاف المزامنة السحابية", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        onSaveFamilyCode = { newCode ->
-                            val clean = FamilySyncManager.sanitizeFamilyCode(newCode)
-                            familyCode = clean
-                            FamilySyncManager.setFamilyCode(rootContext, clean)
-                            Toast.makeText(rootContext, "تم حفظ كود العيلة: $clean", Toast.LENGTH_SHORT).show()
-                        },
-                        onSyncNow = {
-                            scope.launch {
-                                val count = FamilySyncManager.pushAllLocalRecipes(rootContext, allRecipes)
-                                Toast.makeText(rootContext, "تمت مزامنة $count وصفة مع العيلة", Toast.LENGTH_SHORT).show()
-                            }
+                        onSignOut = {
+                            FamilySyncManager.signOut(rootContext)
+                            isOnboarded = false
                         },
                         onBack = { currentTab = AppTab.HOME }
                     )
@@ -833,11 +842,9 @@ private fun MoreTab(
     onSelectThemeMode: (AppThemeMode) -> Unit,
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
-    familySyncEnabled: Boolean = false,
-    familyCode: String = FAMILY_CODE,
-    onToggleFamilySync: (Boolean) -> Unit = {},
-    onSaveFamilyCode: (String) -> Unit = {},
-    onSyncNow: () -> Unit = {},
+    userName: String = "",
+    familyCode: String = FamilySyncManager.DEFAULT_FAMILY_CODE,
+    onSignOut: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -1006,8 +1013,8 @@ private fun MoreTab(
                 }
             }
 
-            // Family Sharing (100% Free Firestore Sync) glass card
-            var codeDraft by remember(familyCode) { mutableStateOf(familyCode) }
+            // Account & Family Invite card (Always-on sync + QR Code + WhatsApp share)
+            var showQrDialog by remember { mutableStateOf(false) }
             LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                 Column(
                     modifier = Modifier
@@ -1021,46 +1028,39 @@ private fun MoreTab(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("مشاركة العيلة", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.textPrimary)
                             Text(
-                                text = if (familySyncEnabled) "المزامنة شغالة مع العيلة" else "اضغط للتفعيل والمشاركة السحابية",
+                                text = if (userName.isNotBlank()) "أهلاً، $userName" else "حساب العيلة",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = c.textPrimary
+                            )
+                            Text(
+                                text = "المزامنة شغالة تلقائياً مع العيلة",
                                 fontSize = 12.sp,
                                 color = c.textMuted
                             )
                         }
-                        Switch(
-                            checked = familySyncEnabled,
-                            onCheckedChange = onToggleFamilySync,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = c.onAccent,
-                                checkedTrackColor = c.accentDeep
-                            )
-                        )
+                        IconButton(onClick = onSignOut) {
+                            Icon(Icons.Filled.Logout, contentDescription = "تغيير الحساب", tint = c.textSecondary)
+                        }
                     }
 
                     HairlineDivider()
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedTextField(
-                            value = codeDraft,
-                            onValueChange = { codeDraft = it.uppercase() },
-                            label = { Text(s.familyCodeLabel) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = c.textPrimary,
-                                unfocusedTextColor = c.textPrimary,
-                                focusedBorderColor = c.accentDeep,
-                                unfocusedBorderColor = c.divider,
-                                focusedLabelColor = c.accentDeep,
-                                unfocusedLabelColor = c.textMuted,
-                                cursorColor = c.accentDeep
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.familyCodeLabel, fontSize = 12.sp, color = c.textMuted)
+                            Text(
+                                text = familyCode,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = c.textPrimary,
+                                letterSpacing = 0.8.sp
                             )
-                        )
+                        }
                         IconButton(onClick = {
                             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cb.setPrimaryClip(ClipData.newPlainText("Family Code", familyCode))
@@ -1075,25 +1075,41 @@ private fun MoreTab(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { onSaveFamilyCode(codeDraft) },
+                            onClick = { showQrDialog = true },
                             modifier = Modifier.weight(1f),
                             border = BorderStroke(1.dp, c.accentDeep.copy(alpha = 0.6f))
                         ) {
-                            Text("حفظ الكود", color = c.textPrimary, fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Filled.QrCode2, contentDescription = null, tint = c.accentDeep, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("عرض QR", color = c.textPrimary, fontWeight = FontWeight.SemiBold)
                         }
                         Button(
-                            onClick = onSyncNow,
-                            enabled = familySyncEnabled,
+                            onClick = { shareFamilyInvite(context, familyCode, userName.ifBlank { "أهلك" }) },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = c.accentDeep,
                                 contentColor = c.onAccent
                             )
                         ) {
-                            Text("مزامنة الآن", fontWeight = FontWeight.Bold)
+                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("دعوة", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
+            }
+
+            if (showQrDialog) {
+                FamilyQrInviteDialog(
+                    familyCode = familyCode,
+                    userName = userName.ifBlank { "أهلك" },
+                    onCopyCode = {
+                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cb.setPrimaryClip(ClipData.newPlainText("Family Code", familyCode))
+                        Toast.makeText(context, "تم نسخ كود العيلة", Toast.LENGTH_SHORT).show()
+                    },
+                    onDismiss = { showQrDialog = false }
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
