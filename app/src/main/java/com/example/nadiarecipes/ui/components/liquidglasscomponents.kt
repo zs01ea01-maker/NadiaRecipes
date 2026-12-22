@@ -82,7 +82,7 @@ fun LiquidGlassBackdrop(
             initialValue = 0f,
             targetValue = (2f * PI).toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                animation = tween(durationMillis = 10000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "auroraPhase"
@@ -92,9 +92,10 @@ fun LiquidGlassBackdrop(
         0.9f
     }
 
-    val aAlpha = ((if (c.isDark) 0.42f else 0.52f) * intensity).coerceIn(0f, 1f)
-    val bAlpha = ((if (c.isDark) 0.36f else 0.44f) * intensity).coerceIn(0f, 1f)
-    val cAlpha = ((if (c.isDark) 0.28f else 0.38f) * intensity).coerceIn(0f, 1f)
+    val aAlpha = ((if (c.isDark) 0.46f else 0.62f) * intensity).coerceIn(0f, 1f)
+    val bAlpha = ((if (c.isDark) 0.40f else 0.56f) * intensity).coerceIn(0f, 1f)
+    val cAlpha = ((if (c.isDark) 0.34f else 0.50f) * intensity).coerceIn(0f, 1f)
+    val dAlpha = ((if (c.isDark) 0.28f else 0.44f) * intensity).coerceIn(0f, 1f)
 
     Canvas(
         modifier = modifier
@@ -103,57 +104,73 @@ fun LiquidGlassBackdrop(
     ) {
         val w = size.width
         val h = size.height
+        val breathe = 1f + 0.08f * sin(phase * 2f)
 
-        // Orb 1 — Iridescent Mint/Emerald sweeping top-right <-> center
+        // Orb 1 — sweeping top-right <-> upper-center
         val o1 = Offset(
-            x = w * (0.52f + 0.36f * cos(phase)),
-            y = h * (0.24f + 0.16f * sin(phase))
+            x = w * (0.50f + 0.42f * cos(phase)),
+            y = h * (0.18f + 0.14f * sin(phase * 1.2f))
         )
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(c.auroraColorA.copy(alpha = aAlpha), Color.Transparent),
                 center = o1,
-                radius = w * 0.95f
+                radius = w * 0.92f * breathe
             ),
-            radius = w * 0.95f,
+            radius = w * 0.92f * breathe,
             center = o1
         )
 
-        // Orb 2 — Opal Blue shimmering across mid-left <-> bottom-right
+        // Orb 2 — drifting mid-left <-> mid-right
         val o2 = Offset(
-            x = w * (0.48f + 0.38f * cos(phase + 2.1f)),
-            y = h * (0.56f + 0.22f * sin(phase + 1.8f))
+            x = w * (0.48f + 0.44f * cos(phase + 2.15f)),
+            y = h * (0.48f + 0.18f * sin(phase + 1.4f))
         )
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(c.auroraColorB.copy(alpha = bAlpha), Color.Transparent),
                 center = o2,
-                radius = w * 0.92f
+                radius = w * 0.90f
             ),
-            radius = w * 0.92f,
+            radius = w * 0.90f,
             center = o2
         )
 
-        // Orb 3 — Soft Pearl Rose / Violet prism drifting near bottom
+        // Orb 3 — luminous bottom sweep
         val o3 = Offset(
-            x = w * (0.50f + 0.34f * sin(phase + 4.2f)),
-            y = h * (0.82f + 0.12f * cos(phase + 3.4f))
+            x = w * (0.52f + 0.38f * sin(phase + 4.1f)),
+            y = h * (0.80f + 0.14f * cos(phase + 2.9f))
         )
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(c.auroraColorC.copy(alpha = cAlpha), Color.Transparent),
                 center = o3,
-                radius = w * 0.88f
+                radius = w * 0.88f * breathe
             ),
-            radius = w * 0.88f,
+            radius = w * 0.88f * breathe,
             center = o3
+        )
+
+        // Orb 4 — subtle iridescent accent drifting diagonally
+        val o4 = Offset(
+            x = w * (0.50f - 0.36f * sin(phase + 1.1f)),
+            y = h * (0.34f + 0.24f * cos(phase + 0.6f))
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(c.auroraColorD.copy(alpha = dAlpha), Color.Transparent),
+                center = o4,
+                radius = w * 0.72f
+            ),
+            radius = w * 0.72f,
+            center = o4
         )
     }
 }
 
 /**
- * True Liquid Glass panel: translucent frosted fill that refracts the aurora light behind it,
- * framed with a crisp specular hairline rim. Zero shadowElevation.
+ * True Liquid Glass panel: translucent frosted fill that visibly refracts the moving
+ * aurora behind it, framed with a bright top-left specular rim and subtle depth edge.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -170,17 +187,26 @@ fun LiquidGlassSurface(
         } else {
             listOf(
                 c.glassSurface,
-                c.glassSurface.copy(alpha = (c.glassSurface.alpha - 0.10f).coerceAtLeast(0.32f))
+                c.glassSurface.copy(alpha = (c.glassSurface.alpha - 0.14f).coerceAtLeast(0.24f))
             )
         }
     )
     val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            c.glassBorderHighlight,
-            c.glassBorder,
-            c.auroraColorA.copy(alpha = if (c.isDark) 0.35f else 0.25f),
-            c.glassBorder.copy(alpha = 0.45f)
-        )
+        colors = if (c.isDark) {
+            listOf(
+                c.glassBorderHighlight,
+                c.glassBorder,
+                c.auroraColorA.copy(alpha = 0.38f),
+                c.glassBorder.copy(alpha = 0.28f)
+            )
+        } else {
+            listOf(
+                Color.White.copy(alpha = 0.96f),
+                c.glassBorder,
+                c.glassShadowTint.copy(alpha = 0.18f),
+                c.auroraColorB.copy(alpha = 0.28f)
+            )
+        }
     )
 
     Box(
@@ -190,6 +216,143 @@ fun LiquidGlassSurface(
             .border(width = 1.dp, brush = rimBrush, shape = shape),
         content = content
     )
+}
+
+/**
+ * Pure transparent vector NadiaRecipes logo (cooking pot + tilted lid + gently rising steam).
+ * Zero background box, zero white borders, blends 100% seamlessly into every theme!
+ */
+@Composable
+fun NadiaPotLogo(
+    modifier: Modifier = Modifier,
+    tint: Color = NadiaTheme.colors.textPrimary,
+    accentTint: Color = NadiaTheme.colors.accentDeep,
+    animated: Boolean = true
+) {
+    val steamProgress = if (animated) {
+        val inf = rememberInfiniteTransition(label = "potSteam")
+        val p by inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "steamPhase"
+        )
+        p
+    } else {
+        0.35f
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val s = minOf(w, h)
+
+        // Helper coordinates normalized to square s x s
+        val cx = w * 0.5f
+        val potLeft = cx - s * 0.27f
+        val potRight = cx + s * 0.27f
+        val potTop = h * 0.51f
+        val potBottom = h * 0.80f
+        val potW = potRight - potLeft
+        val potH = potBottom - potTop
+
+        // Pot body (smooth rounded cauldron)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(potLeft, potTop),
+            size = androidx.compose.ui.geometry.Size(potW, potH),
+            cornerRadius = CornerRadius(s * 0.09f, s * 0.09f)
+        )
+
+        // Left & right handles
+        val handleStroke = s * 0.055f
+        drawLine(
+            color = tint,
+            start = Offset(potLeft - s * 0.085f, potTop + potH * 0.24f),
+            end = Offset(potLeft + s * 0.01f, potTop + potH * 0.24f),
+            strokeWidth = handleStroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(potRight - s * 0.01f, potTop + potH * 0.24f),
+            end = Offset(potRight + s * 0.085f, potTop + potH * 0.24f),
+            strokeWidth = handleStroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+
+        // Subtle rim highlight line near top of pot
+        drawLine(
+            color = Color.White.copy(alpha = 0.28f),
+            start = Offset(potLeft + s * 0.06f, potTop + potH * 0.14f),
+            end = Offset(potRight - s * 0.06f, potTop + potH * 0.14f),
+            strokeWidth = s * 0.02f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+
+        // Tilted lid (floating slightly above left side)
+        val lidPath = androidx.compose.ui.graphics.Path().apply {
+            moveTo(cx - s * 0.30f, h * 0.45f)
+            quadraticTo(cx - s * 0.08f, h * 0.29f, cx + s * 0.24f, h * 0.36f)
+            lineTo(cx + s * 0.22f, h * 0.405f)
+            lineTo(cx - s * 0.28f, h * 0.485f)
+            close()
+        }
+        drawPath(path = lidPath, color = tint)
+
+        // Lid knob
+        drawCircle(
+            color = accentTint,
+            radius = s * 0.036f,
+            center = Offset(cx - s * 0.055f, h * 0.32f)
+        )
+
+        // Two graceful steam wisps rising on the right side
+        val drift1 = sin(steamProgress * 2f * PI.toFloat()) * s * 0.025f
+        val drift2 = cos(steamProgress * 2f * PI.toFloat()) * s * 0.025f
+        val rise = if (animated) sin(steamProgress * PI.toFloat()) * s * 0.04f else 0f
+
+        val steam1 = androidx.compose.ui.graphics.Path().apply {
+            val bx = cx + s * 0.11f
+            val by = h * 0.43f - rise * 0.4f
+            moveTo(bx, by)
+            cubicTo(
+                bx + s * 0.06f + drift1, by - s * 0.08f,
+                bx - s * 0.05f - drift1, by - s * 0.16f,
+                bx + s * 0.03f + drift2, by - s * 0.25f - rise * 0.5f
+            )
+        }
+        drawPath(
+            path = steam1,
+            color = accentTint.copy(alpha = 0.90f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = s * 0.04f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        )
+
+        val steam2 = androidx.compose.ui.graphics.Path().apply {
+            val bx = cx + s * 0.21f
+            val by = h * 0.40f - rise * 0.5f
+            moveTo(bx, by)
+            cubicTo(
+                bx + s * 0.05f + drift2, by - s * 0.07f,
+                bx - s * 0.04f - drift2, by - s * 0.14f,
+                bx + s * 0.02f + drift1, by - s * 0.21f - rise * 0.4f
+            )
+        }
+        drawPath(
+            path = steam2,
+            color = tint.copy(alpha = 0.72f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = s * 0.032f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        )
+    }
 }
 
 /**
@@ -271,7 +434,7 @@ fun LiquidGlassBottomBar(
 
     val barFill = Brush.verticalGradient(
         colors = if (c.isDark) {
-            listOf(Color(0x991C2724), Color(0x80131C19))
+            listOf(Color(0xA6231C1E), Color(0x8C171214))
         } else {
             listOf(Color(0xCCFFFFFF), Color(0xB3F1F8F5))
         }

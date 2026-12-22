@@ -13,15 +13,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,10 +70,10 @@ fun GlassCard(
 
 /**
  * Clean serene Home screen:
- * - Full-screen iridescent aurora backdrop shining through translucent Liquid Glass cards
- * - Sleek glassy Settings gear icon in the top corner
- * - Neutral search bar placeholder ("ابحث عن وصفة...")
- * - No Favorites tab/hearts, no filter pills, no clutter
+ * - Animated iridescent aurora backdrop shining vividly through frosted Liquid Glass cards
+ * - Unclipped editorial header + sleek glassy Settings gear icon
+ * - Neutral search bar placeholder
+ * - Horizontal Favorites ("المفضلة") shelf whenever any recipe is favorited
  */
 @Composable
 fun MainScreenContent(
@@ -82,6 +87,11 @@ fun MainScreenContent(
 ) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
+    val favoriteRecipes = if (searchQuery.isBlank()) {
+        filteredRecipes.filter { it.isFavorite }
+    } else {
+        emptyList()
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LiquidGlassBackdrop(animated = true)
@@ -97,30 +107,38 @@ fun MainScreenContent(
                 bottom = 124.dp
             )
         ) {
-            // Editorial header + sleek glassy Settings gear icon
+            // Editorial header (heightIn prevents Arabic font metrics from clipping the subtitle!)
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(64.dp),
+                        .heightIn(min = 64.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 2.dp)
+                    ) {
                         Text(
                             text = s.appName,
                             color = c.textPrimary,
                             fontSize = 30.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.4).sp
+                            letterSpacing = (-0.4).sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "${filteredRecipes.size} ${s.recipesCountSuffix}",
                             color = c.textMuted,
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
                     GlassSettingsButton(
                         onClick = onOpenSettings,
                         contentDescription = s.moreTitle
@@ -188,6 +206,76 @@ fun MainScreenContent(
                     }
                 }
                 Spacer(modifier = Modifier.height(22.dp))
+            }
+
+            // Favorites shelf (shows only when at least 1 recipe is favorited)
+            if (favoriteRecipes.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = null,
+                            tint = c.heartRed,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "المفضلة",
+                            color = c.textSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(favoriteRecipes, key = { "fav_${it.id}" }) { fav ->
+                            LiquidGlassSurface(
+                                modifier = Modifier
+                                    .widthIn(min = 152.dp, max = 210.dp)
+                                    .clickable { onRecipeClick(fav) },
+                                cornerRadius = 22.dp,
+                                strong = true
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Favorite,
+                                            contentDescription = null,
+                                            tint = c.heartRed,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "${fav.ingredients.size} ${s.ingredientsWord}",
+                                            color = c.textMuted,
+                                            fontSize = 11.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Text(
+                                        text = fav.title,
+                                        color = c.textPrimary,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(18.dp))
+                }
             }
 
             item {
@@ -310,6 +398,15 @@ fun RecipeRowItem(
                     )
                 }
             }
+        }
+        if (recipe.isFavorite) {
+            Spacer(modifier = Modifier.width(10.dp))
+            Icon(
+                imageVector = Icons.Filled.Favorite,
+                contentDescription = null,
+                tint = c.heartRed.copy(alpha = 0.85f),
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }

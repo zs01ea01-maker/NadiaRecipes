@@ -14,6 +14,7 @@ import com.example.nadiarecipes.ui.components.HairlineDivider
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassBottomBar
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
+import com.example.nadiarecipes.ui.components.NadiaPotLogo
 import com.example.nadiarecipes.ui.components.LiquidNavItem
 import com.example.nadiarecipes.ui.components.VoiceWaveform
 import com.example.nadiarecipes.ui.theme.AppLanguage
@@ -122,9 +123,9 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-private val EmeraldDark = Color(0xFF0E3B2E)
-private val EmeraldSecondary = Color(0xFF3D6B5D)
-private val EmeraldButton = Color(0xFF166A52)
+// removed legacy hardcoded EmeraldDark
+// removed legacy hardcoded EmeraldSecondary
+// removed legacy hardcoded EmeraldButton
 private val HeartRed = Color(0xFFE5484D)
 private val NeutralGray = Color(0xFF787878)
 private const val FAMILY_CODE = "NADIA-123"
@@ -450,13 +451,13 @@ private fun NadiaRecipesApp(
                                 modifier = Modifier
                                     .size(9.dp)
                                     .clip(CircleShape)
-                                    .background(if (isPaused) EmeraldSecondary else HeartRed)
+                                    .background(if (isPaused) NadiaTheme.colors.textMuted else NadiaTheme.colors.recordingRed)
                             )
                             Text(
                                 String.format(Locale.getDefault(), "%d:%02d", elapsedSeconds / 60, elapsedSeconds % 60),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = EmeraldDark
+                                color = NadiaTheme.colors.textPrimary
                             )
                         }
                     }
@@ -487,14 +488,18 @@ private fun NadiaRecipesApp(
     if (showReturnDraftDialog) {
         val totalSec = remember(draftRefreshTick) { DraftRecordingStore.totalSeconds(rootContext) }
         val formattedTime = String.format(Locale.getDefault(), "%d:%02d", totalSec / 60, totalSec % 60)
+        val dc = NadiaTheme.colors
         AlertDialog(
             onDismissRequest = {
                 pendingDraftDecision = false
                 showReturnDraftDialog = false
                 currentTab = AppTab.ADD
             },
-            title = { Text("كمّل ولا نحفظ كده؟", fontWeight = FontWeight.Bold, color = EmeraldDark) },
-            text = { Text("سجّلت $formattedTime قبل ما تقفل البرنامج.", color = EmeraldSecondary) },
+            containerColor = dc.surface,
+            titleContentColor = dc.textPrimary,
+            textContentColor = dc.textSecondary,
+            title = { Text("كمّل ولا نحفظ كده؟", fontWeight = FontWeight.Bold, color = dc.textPrimary) },
+            text = { Text("سجّلت $formattedTime قبل ما تقفل البرنامج.", color = dc.textSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -504,7 +509,7 @@ private fun NadiaRecipesApp(
                         autoStartNewPartTrigger += 1
                     }
                 ) {
-                    Text("كمّل تسجيل", color = EmeraldButton, fontWeight = FontWeight.Bold)
+                    Text("كمّل تسجيل", color = dc.accentDeep, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -516,7 +521,7 @@ private fun NadiaRecipesApp(
                         draftRefreshTick += 1
                     }
                 ) {
-                    Text("احفظ كده", color = EmeraldDark, fontWeight = FontWeight.Bold)
+                    Text("احفظ كده", color = dc.textSecondary, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -551,23 +556,12 @@ private fun SplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(116.dp)
-                    .clip(RoundedCornerShape(30.dp))
-            ) {
-                Image(
-                    painter = painterResource(
-                        id = when (c.mode) {
-                            AppThemeMode.SUNSET -> R.drawable.splash_icon_sunset
-                            AppThemeMode.PEARL -> R.drawable.splash_icon_light
-                            AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_dark
-                        }
-                    ),
-                    contentDescription = s.appName,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            NadiaPotLogo(
+                modifier = Modifier.size(124.dp),
+                tint = c.textPrimary,
+                accentTint = c.accentDeep,
+                animated = true
+            )
             Text(
                 text = s.appName,
                 fontSize = 28.sp,
@@ -610,7 +604,7 @@ private fun FloatingGlassBottomBar(
                         modifier = Modifier
                             .size(50.dp)
                             .clip(CircleShape)
-                            .background(EmeraldButton)
+                            .background(NadiaTheme.colors.accentDeep)
                             .clickable { onTabSelected(tab) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -625,7 +619,7 @@ private fun FloatingGlassBottomBar(
                     Column(
                         modifier = Modifier
                             .clip(RoundedCornerShape(18.dp))
-                            .background(if (selected) EmeraldButton.copy(alpha = 0.14f) else Color.Transparent)
+                            .background(if (selected) NadiaTheme.colors.accentDeep.copy(alpha = 0.14f) else Color.Transparent)
                             .clickable { onTabSelected(tab) }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -633,14 +627,14 @@ private fun FloatingGlassBottomBar(
                         Icon(
                             tab.icon,
                             contentDescription = tab.label,
-                            tint = if (selected) EmeraldButton else EmeraldSecondary,
+                            tint = if (selected) NadiaTheme.colors.accentDeep else NadiaTheme.colors.textSecondary,
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
                             text = tab.label,
                             fontSize = 10.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) EmeraldButton else EmeraldSecondary,
+                            color = if (selected) NadiaTheme.colors.accentDeep else NadiaTheme.colors.textSecondary,
                             maxLines = 1
                         )
                     }
@@ -795,19 +789,20 @@ private fun MoreTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Image(
-                        painter = painterResource(
-                            id = when (themeMode) {
-                            AppThemeMode.SUNSET -> R.drawable.splash_icon_sunset
-                            AppThemeMode.PEARL -> R.drawable.splash_icon_light
-                            AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_dark
+                    LiquidGlassSurface(
+                        modifier = Modifier.size(56.dp),
+                        cornerRadius = 16.dp,
+                        strong = true
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            NadiaPotLogo(
+                                modifier = Modifier.size(40.dp),
+                                tint = c.textPrimary,
+                                accentTint = c.accentDeep,
+                                animated = false
+                            )
                         }
-                        ),
-                        contentDescription = s.appName,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                    )
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(s.appName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.textPrimary)
                         Text(
@@ -1414,6 +1409,9 @@ private fun AddRecipeTab(
                 if (showOverwriteDraftDialog) {
                     AlertDialog(
                         onDismissRequest = { showOverwriteDraftDialog = false },
+                        containerColor = NadiaTheme.colors.surface,
+                        titleContentColor = NadiaTheme.colors.textPrimary,
+                        textContentColor = NadiaTheme.colors.textSecondary,
                         title = { Text("عندك تسجيل محفوظ", fontWeight = FontWeight.Bold, color = NadiaTheme.colors.textPrimary) },
                         text = { Text("تسجّل جديد وتلغي القديم؟", color = NadiaTheme.colors.textSecondary) },
                         confirmButton = {
