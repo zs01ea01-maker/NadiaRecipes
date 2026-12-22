@@ -16,6 +16,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.nadiarecipes.data.model.Ingredient
 import com.example.nadiarecipes.data.model.Step
+import com.example.nadiarecipes.data.repository.RecipeTranslator
+import com.example.nadiarecipes.data.sync.FamilySyncManager
+import com.example.nadiarecipes.ui.theme.AppLanguage
+import com.example.nadiarecipes.ui.theme.LocalAppLanguage
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -307,6 +312,36 @@ fun RecipeDetailScreen(
         currentPosition = target
     }
 
+    val appLanguage = LocalAppLanguage.current
+    var displayRecipe by remember(recipe.id, appLanguage) {
+        mutableStateOf(
+            if (appLanguage == AppLanguage.AR) recipe
+            else RecipeTranslator.getCached(context, recipe.id, appLanguage)?.let { cached ->
+                recipe.copy(
+                    title = cached.title.ifBlank { recipe.title },
+                    ingredients = cached.ingredients.ifEmpty { recipe.ingredients },
+                    steps = cached.steps.ifEmpty { recipe.steps },
+                    notes = cached.notes ?: recipe.notes,
+                    transcript = cached.transcript.ifBlank { recipe.transcript }
+                )
+            } ?: recipe
+        )
+    }
+    var isTranslating by remember(recipe.id, appLanguage) { mutableStateOf(false) }
+
+    LaunchedEffect(recipe.id, recipe.title, recipe.ingredients, recipe.steps, appLanguage) {
+        if (appLanguage == AppLanguage.AR) {
+            displayRecipe = recipe
+            isTranslating = false
+        } else {
+            val cached = RecipeTranslator.getCached(context, recipe.id, appLanguage)
+            if (cached == null) isTranslating = true
+            displayRecipe = RecipeTranslator.translateIfNeeded(context, recipe, appLanguage)
+            isTranslating = false
+        }
+    }
+    val recipeAuthor = remember(recipe.id) { FamilySyncManager.getRecipeAuthor(context, recipe.id) }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LiquidGlassBackdrop(animated = true, intensity = 0.9f)
 
@@ -316,7 +351,7 @@ fun RecipeDetailScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            recipe.title,
+                            displayRecipe.title,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Bold,
@@ -359,6 +394,69 @@ fun RecipeDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 40.dp)
             ) {
+                // Clean photo-free Title + Author attribution card
+                item {
+                    LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp, strong = true) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = displayRecipe.title,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = EmeraldDark
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (recipeAuthor.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(NadiaTheme.colors.accentSoft)
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Person,
+                                            contentDescription = null,
+                                            tint = EmeraldButton,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "تمت الإضافة بواسطة $recipeAuthor",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = EmeraldButton
+                                        )
+                                    }
+                                }
+                                if (isTranslating) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(13.dp),
+                                            strokeWidth = 2.dp,
+                                            color = EmeraldButton
+                                        )
+                                        Text(
+                                            text = "جارٍ الترجمة...",
+                                            fontSize = 12.sp,
+                                            color = EmeraldSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (audioFileExists) {
                     item {
                         DetailGlassCard {
@@ -445,10 +543,10 @@ fun RecipeDetailScreen(
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
-                        if (recipe.ingredients.isEmpty()) {
+                        if (displayRecipe.ingredients.isEmpty()) {
                             Text("لا توجد مكونات مسجلة بعد.", color = EmeraldSecondary, fontSize = 14.sp)
                         } else {
-                            recipe.ingredients.forEach { ingredient ->
+                            displayRecipe.ingredients.forEach { ingredient ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -506,11 +604,11 @@ fun RecipeDetailScreen(
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
-                        if (recipe.steps.isEmpty()) {
+                        if (displayRecipe.steps.isEmpty()) {
                             Text("لا توجد خطوات مسجلة بعد.", color = EmeraldSecondary, fontSize = 14.sp)
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                recipe.steps.forEachIndexed { index, step ->
+                                displayRecipe.steps.forEachIndexed { index, step ->
                                     val isChecked = checkedSteps[index] == true
                                     val linkAccentColor = EmeraldButton
                                     val linkMutedColor = EmeraldMuted
@@ -580,7 +678,7 @@ fun RecipeDetailScreen(
                                 Text("ملاحظات ماما", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text(recipe.notes, fontSize = 14.sp, color = EmeraldSecondary, lineHeight = 22.sp)
+                            Text(displayRecipe.notes ?: "", fontSize = 14.sp, color = EmeraldSecondary, lineHeight = 22.sp)
                         }
                     }
                 }
@@ -623,34 +721,73 @@ fun RecipeDetailScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showDeleteConfirm = false },
             containerColor = NadiaTheme.colors.surface,
-            titleContentColor = NadiaTheme.colors.textPrimary,
-            textContentColor = NadiaTheme.colors.textSecondary,
-            title = { Text("هل تريد فعلاً حذف الوصفة؟", fontWeight = FontWeight.Bold, color = EmeraldDark) },
-            text = { Text("متأكد إنك عايز تحذف \"${recipe.title}\"؟ هتتمسح من عند كل العيلة ومش هتقدر ترجعها.", color = EmeraldSecondary) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        recipe.audioFilePath?.let { path ->
-                            val f = File(path)
-                            if (f.exists()) f.delete()
-                        }
-                        onDelete(recipe)
-                        onBack()
-                    }
+            contentColor = NadiaTheme.colors.textPrimary,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 22.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "تمسح «${displayRecipe.title}» بجد؟",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NadiaTheme.colors.textPrimary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Text(
+                    text = "هتتمسح من عند كل العيلة ومش هتقدر ترجعها.",
+                    fontSize = 14.sp,
+                    color = NadiaTheme.colors.textSecondary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("حذف", color = HeartRed, fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = { showDeleteConfirm = false },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, NadiaTheme.colors.divider)
+                    ) {
+                        Text("سيبها", color = NadiaTheme.colors.textPrimary, fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            showDeleteConfirm = false
+                            recipe.audioFilePath?.let { path ->
+                                val f = File(path)
+                                if (f.exists()) f.delete()
+                            }
+                            onDelete(recipe)
+                            onBack()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = HeartRed,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("أيوة، امسحها", fontWeight = FontWeight.Bold)
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("إلغاء", color = EmeraldDark)
-                }
+                Spacer(modifier = Modifier.height(10.dp))
             }
-        )
+        }
     }
 
     if (showEditDialog) {

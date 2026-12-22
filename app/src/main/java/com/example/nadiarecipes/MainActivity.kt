@@ -1,4 +1,4 @@
-package com.example.nadiarecipes
+﻿package com.example.nadiarecipes
 
 import android.Manifest
 import android.content.ClipData
@@ -49,6 +49,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.example.nadiarecipes.ui.components.AuroraSoundRibbon
+import com.example.nadiarecipes.ui.components.GlassNotificationButton
 import com.example.nadiarecipes.ui.components.GlassSettingsButton
 import com.example.nadiarecipes.ui.components.IridescentShimmerBackdrop
 import androidx.compose.foundation.clickable
@@ -222,6 +224,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NadiaRecipesApp(
     repository: RecipeRepository,
@@ -325,6 +328,7 @@ private fun NadiaRecipesApp(
     var userName by remember { mutableStateOf(FamilySyncManager.getUserName(rootContext)) }
     var familyCode by remember { mutableStateOf(FamilySyncManager.getFamilyCode(rootContext)) }
     var familyMembers by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showNotificationsSheet by remember { mutableStateOf(false) }
 
     val allRecipes by repository.getAllRecipes(FAMILY_CODE)
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -399,6 +403,10 @@ private fun NadiaRecipesApp(
         onDispose { FamilySyncManager.stopListening() }
     }
 
+    val favoriteRecipes = remember(allRecipes) {
+        allRecipes.filter { it.isFavorite }
+    }
+
     val filteredRecipes = remember(allRecipes, searchQuery) {
         val q = searchQuery.trim()
         if (q.isEmpty()) allRecipes
@@ -470,7 +478,13 @@ private fun NadiaRecipesApp(
                         onNavigateToAdd = { currentTab = AppTab.ADD },
                         onRecipeClick = { selectedRecipe = it },
                         navigateBackToHome = { currentTab = AppTab.HOME },
-                        onOpenSettings = { currentTab = AppTab.MORE }
+                        onOpenSettings = { currentTab = AppTab.MORE },
+                        onOpenNotifications = { showNotificationsSheet = true },
+                        userName = userName,
+                        familyMemberCount = familyMembers.size,
+                        totalRecipeCount = allRecipes.size,
+                        favoriteCount = favoriteRecipes.size,
+                        hasUnreadNotifications = false
                     )
 
                     AppTab.RECIPES -> RecipesListTab(
@@ -478,7 +492,13 @@ private fun NadiaRecipesApp(
                         recipes = allRecipes,
                         emptyText = s.emptyRecipes,
                         onRecipeClick = { selectedRecipe = it },
-                        onOpenSettings = { currentTab = AppTab.MORE }
+                        onOpenSettings = { currentTab = AppTab.MORE },
+                        onOpenNotifications = { showNotificationsSheet = true },
+                        userName = userName,
+                        familyMemberCount = familyMembers.size,
+                        totalRecipeCount = allRecipes.size,
+                        favoriteCount = favoriteRecipes.size,
+                        hasUnreadNotifications = false
                     )
 
                     AppTab.ADD -> AddRecipeTab(
@@ -500,6 +520,7 @@ private fun NadiaRecipesApp(
                         onAudioPathChange = { lastAudioPath = it },
                         onSaveRecipe = { recipe ->
                             scope.launch {
+                                if (userName.isNotBlank()) FamilySyncManager.setRecipeAuthor(rootContext, recipe.id, userName)
                                 repository.insertRecipe(recipe)
                                 selectedRecipe = recipe
                                 FamilySyncManager.pushRecipe(rootContext, recipe)
@@ -514,7 +535,13 @@ private fun NadiaRecipesApp(
                         onNavigateToAdd = { currentTab = AppTab.ADD },
                         onRecipeClick = { selectedRecipe = it },
                         navigateBackToHome = { currentTab = AppTab.HOME },
-                        onOpenSettings = { currentTab = AppTab.MORE }
+                        onOpenSettings = { currentTab = AppTab.MORE },
+                        onOpenNotifications = { showNotificationsSheet = true },
+                        userName = userName,
+                        familyMemberCount = familyMembers.size,
+                        totalRecipeCount = allRecipes.size,
+                        favoriteCount = favoriteRecipes.size,
+                        hasUnreadNotifications = false
                     )
 
                     AppTab.MORE -> MoreTab(
@@ -527,8 +554,20 @@ private fun NadiaRecipesApp(
                         familyCode = familyCode,
                         familyMembers = familyMembers,
                         onSignOut = {
-                            FamilySyncManager.signOut(rootContext)
-                            isOnboarded = false
+                            val leavingName = userName
+                            scope.launch {
+                                if (leavingName.isNotBlank()) {
+                                    FamilySyncManager.removeMember(rootContext, leavingName)
+                                }
+                                FamilySyncManager.signOut(rootContext)
+                                isOnboarded = false
+                            }
+                        },
+                        onRemoveMember = { memberName ->
+                            scope.launch {
+                                FamilySyncManager.removeMember(rootContext, memberName)
+                                Toast.makeText(rootContext, "تمت إزالة $memberName من العيلة", Toast.LENGTH_SHORT).show()
+                            }
                         },
                         onBack = { currentTab = AppTab.HOME }
                     )
@@ -586,6 +625,69 @@ private fun NadiaRecipesApp(
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
+            }
+        }
+    }
+
+    if (showNotificationsSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showNotificationsSheet = false },
+            containerColor = NadiaTheme.colors.surface,
+            contentColor = NadiaTheme.colors.textPrimary,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "إشعارات العيلة",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NadiaTheme.colors.textPrimary
+                )
+                if (allRecipes.isEmpty()) {
+                    Text(
+                        text = "لسه مفيش وصفات جديدة في العيلة.",
+                        fontSize = 14.sp,
+                        color = NadiaTheme.colors.textSecondary,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    allRecipes.take(6).forEach { r ->
+                        val author = FamilySyncManager.getRecipeAuthor(rootContext, r.id)
+                        LiquidGlassSurface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showNotificationsSheet = false
+                                    selectedRecipe = r
+                                },
+                            cornerRadius = 18.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = r.title,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NadiaTheme.colors.textPrimary
+                                )
+                                Text(
+                                    text = if (author.isNotBlank()) "تمت الإضافة بواسطة $author" else "وصفة في كتاب العيلة",
+                                    fontSize = 12.sp,
+                                    color = NadiaTheme.colors.textMuted
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }
@@ -755,7 +857,13 @@ private fun RecipesListTab(
     recipes: List<Recipe>,
     emptyText: String,
     onRecipeClick: (Recipe) -> Unit,
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    userName: String = "",
+    familyMemberCount: Int = 0,
+    totalRecipeCount: Int = recipes.size,
+    favoriteCount: Int = recipes.count { it.isFavorite },
+    hasUnreadNotifications: Boolean = false
 ) {
     val c = NadiaTheme.colors
     Box(modifier = Modifier.fillMaxSize()) {
@@ -764,24 +872,46 @@ private fun RecipesListTab(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 124.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(64.dp),
+                        .heightIn(min = 68.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = title,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = c.textPrimary
-                    )
-                    GlassSettingsButton(onClick = onOpenSettings)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.4).sp,
+                            color = c.textPrimary
+                        )
+                        Text(
+                            text = "${recipes.size} وصفة في كتاب العيلة",
+                            fontSize = 13.sp,
+                            color = c.textSecondary
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GlassNotificationButton(
+                            onClick = onOpenNotifications,
+                            hasUnread = hasUnreadNotifications,
+                            contentDescription = "الإشعارات"
+                        )
+                        GlassSettingsButton(onClick = onOpenSettings)
+                    }
                 }
             }
             if (recipes.isEmpty()) {
@@ -844,6 +974,7 @@ private fun MoreTab(
     familyCode: String = "",
     familyMembers: List<String> = emptyList(),
     onSignOut: () -> Unit = {},
+    onRemoveMember: (String) -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -1012,6 +1143,8 @@ private fun MoreTab(
                 }
             }
 
+            var showLogoutConfirm by remember { mutableStateOf(false) }
+            var memberPendingRemoval by remember { mutableStateOf<String?>(null) }
             // Account, Family Invite & Live Members card (NO QR, 1-tap direct APK download link)
             LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                 Column(
@@ -1038,8 +1171,8 @@ private fun MoreTab(
                                 color = c.textMuted
                             )
                         }
-                        IconButton(onClick = onSignOut) {
-                            Icon(Icons.Filled.Logout, contentDescription = "تغيير الحساب", tint = c.textSecondary)
+                        IconButton(onClick = { showLogoutConfirm = true }) {
+                            Icon(Icons.Filled.Logout, contentDescription = "تسجيل الخروج", tint = c.textSecondary)
                         }
                     }
 
@@ -1105,13 +1238,76 @@ private fun MoreTab(
                                         text = if (member == userName) "$member (أنت)" else member,
                                         fontSize = 14.sp,
                                         color = c.textPrimary,
-                                        fontWeight = if (member == userName) FontWeight.Bold else FontWeight.Normal
+                                        fontWeight = if (member == userName) FontWeight.Bold else FontWeight.Normal,
+                                        modifier = Modifier.weight(1f)
                                     )
+                                    if (member != userName) {
+                                        IconButton(
+                                            onClick = { memberPendingRemoval = member },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Delete,
+                                                contentDescription = "إزالة العضو",
+                                                tint = c.recordingRed.copy(alpha = 0.85f),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
+
+            if (showLogoutConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showLogoutConfirm = false },
+                    containerColor = c.surface,
+                    titleContentColor = c.textPrimary,
+                    textContentColor = c.textSecondary,
+                    title = { Text("هل تريد فعلاً تسجيل الخروج؟", fontWeight = FontWeight.Bold, color = c.textPrimary) },
+                    text = { Text("اسمك هيتشال من قائمة أعضاء العيلة، وتقدر تدخل تاني في أي وقت بنفس الكود.", color = c.textSecondary) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showLogoutConfirm = false
+                            onSignOut()
+                        }) {
+                            Text("أيوة، اخرج", color = HeartRed, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showLogoutConfirm = false }) {
+                            Text("إلغاء", color = c.textPrimary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                )
+            }
+
+            if (memberPendingRemoval != null) {
+                val target = memberPendingRemoval!!
+                AlertDialog(
+                    onDismissRequest = { memberPendingRemoval = null },
+                    containerColor = c.surface,
+                    titleContentColor = c.textPrimary,
+                    textContentColor = c.textSecondary,
+                    title = { Text("إزالة «$target»؟", fontWeight = FontWeight.Bold, color = c.textPrimary) },
+                    text = { Text("الاسم هيتشال من قائمة أعضاء العيلة فوراً.", color = c.textSecondary) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            memberPendingRemoval = null
+                            onRemoveMember(target)
+                        }) {
+                            Text("إزالة", color = HeartRed, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { memberPendingRemoval = null }) {
+                            Text("إلغاء", color = c.textPrimary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -1452,7 +1648,7 @@ private fun AddRecipeTab(
             }
 
             if (isVoiceMode) {
-                if (hasDraft && !isRecording && !isPaused) {
+                if (hasDraft && !isRecording && !isPaused && !isAnalyzing) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
@@ -1479,7 +1675,8 @@ private fun AddRecipeTab(
                                     )
                                     val displaySec = if (isDraftPlaying) (draftPlayPosMs / 1000L).toInt() else draftTotalSeconds
                                     val timeStr = String.format(Locale.getDefault(), "%d:%02d", displaySec / 60, displaySec % 60)
-                                    val totalStr = String.format(Locale.getDefault(), "%d:%02d", draftTotalSeconds / 60, draftTotalSeconds % 60)
+                                    val safeDraftSec = maxOf(draftTotalSeconds, elapsedSeconds)
+                                    val totalStr = String.format(Locale.getDefault(), "%d:%02d", safeDraftSec / 60, safeDraftSec % 60)
                                     Text(
                                         if (isDraftPlaying) "$timeStr / $totalStr" else totalStr,
                                         fontSize = 13.sp,
@@ -1493,7 +1690,7 @@ private fun AddRecipeTab(
                                         )
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(
                                         onClick = {
                                             if (isDraftPlaying) stopDraftPlayback()
@@ -1730,11 +1927,17 @@ private fun AddRecipeTab(
                             }
 
                             val currentAmp = amplitudes.lastOrNull() ?: 0.12f
-                            VoiceRecordingOrb(
+                            AuroraSoundRibbon(
                                 isRecording = isRecording,
+                                isPaused = isPaused,
                                 amplitude = currentAmp,
-                                icon = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(128.dp)
+                            )
+                            Button(
                                 onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     if (!isAnalyzing) {
                                         if (isRecording) {
                                             recorder.stopRecording(listener)
@@ -1753,16 +1956,25 @@ private fun AddRecipeTab(
                                             }
                                         }
                                     }
-                                }
-                            )
-
-                            if (isRecording) {
-                                VoiceWaveform(
-                                    amplitudes = amplitudes,
-                                    color = NadiaTheme.colors.accentDeep,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp)
+                                },
+                                enabled = !isAnalyzing,
+                                shape = RoundedCornerShape(28.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isRecording) NadiaTheme.colors.recordingRed else NadiaTheme.colors.accentDeep,
+                                    contentColor = NadiaTheme.colors.onAccent
+                                ),
+                                contentPadding = PaddingValues(horizontal = 30.dp, vertical = 14.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isRecording) "إيقاف وحفظ" else "ابدأ تسجيل",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }

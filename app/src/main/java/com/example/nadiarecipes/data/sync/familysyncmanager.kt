@@ -90,6 +90,51 @@ object FamilySyncManager {
             .apply()
     }
 
+    private const val AUTHORS_PREFS = "recipe_authors_v1"
+
+    fun setRecipeAuthor(context: Context, recipeId: String, author: String) {
+        val clean = author.trim()
+        if (recipeId.isBlank() || clean.isBlank()) return
+        context.getSharedPreferences(AUTHORS_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(recipeId, clean)
+            .apply()
+    }
+
+    fun getRecipeAuthor(context: Context, recipeId: String): String {
+        if (recipeId.isBlank()) return ""
+        return context.getSharedPreferences(AUTHORS_PREFS, Context.MODE_PRIVATE)
+            .getString(recipeId, "")
+            ?.trim()
+            .orEmpty()
+    }
+
+    /** Removes a member document from Firestore immediately (used on logout & cleanup). */
+    suspend fun removeMember(context: Context, memberName: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            val familyCode = getFamilyCode(context)
+            val key = usernameKey(memberName)
+            if (familyCode.isBlank() || key.isBlank() || !isFirebaseAvailable(context)) {
+                return@withContext Result.success(Unit)
+            }
+            if (!ensureSignedIn(context)) {
+                return@withContext Result.failure(IllegalStateException("Auth unavailable"))
+            }
+            try {
+                FirebaseFirestore.getInstance()
+                    .collection("families")
+                    .document(familyCode)
+                    .collection("members")
+                    .document(key)
+                    .delete()
+                    .await()
+                Result.success(Unit)
+            } catch (e: Exception) {
+                Log.e(TAG, "removeMember failed for $memberName", e)
+                Result.failure(e)
+            }
+        }
+
     fun signOut(context: Context) {
         stopListening()
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -205,7 +250,8 @@ object FamilySyncManager {
             }
 
             try {
-                val addedBy = getUserName(context)
+                val addedBy = getRecipeAuthor(context, recipe.id).ifBlank { getUserName(context) }
+                if (addedBy.isNotBlank()) setRecipeAuthor(context, recipe.id, addedBy)
                 val db = FirebaseFirestore.getInstance()
                 val recipeRef = db.collection("families")
                     .document(familyCode)
@@ -378,6 +424,7 @@ object FamilySyncManager {
                         val notes = doc.getString("notes") ?: ""
                         val chunkCount = doc.getLong("audioChunkCount")?.toInt() ?: 0
                         val addedBy = doc.getString("addedBy").orEmpty()
+                        if (addedBy.isNotBlank()) setRecipeAuthor(context, id, addedBy)
 
                         @Suppress("UNCHECKED_CAST")
                         val rawIngs = doc.get("ingredients") as? List<Map<String, Any?>> ?: emptyList()

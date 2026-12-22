@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,8 +45,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.nadiarecipes.data.model.Recipe
+import com.example.nadiarecipes.data.sync.FamilySyncManager
+import com.example.nadiarecipes.ui.components.GlassNotificationButton
 import com.example.nadiarecipes.ui.components.GlassSettingsButton
-import com.example.nadiarecipes.ui.components.HairlineDivider
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
 import com.example.nadiarecipes.ui.theme.LocalAppStrings
@@ -69,11 +72,12 @@ fun GlassCard(
 }
 
 /**
- * Clean serene Home screen:
- * - Animated iridescent aurora backdrop shining vividly through frosted Liquid Glass cards
- * - Unclipped editorial header + sleek glassy Settings gear icon
- * - Neutral search bar placeholder
- * - Horizontal Favorites ("المفضلة") shelf whenever any recipe is favorited
+ * Clean, photo-free Home screen (Concept 2 + 3 mix):
+ * - Unified header with Settings gear + Notification bell at fixed coordinates
+ * - Warm Egyptian greeting ("أهلاً يا {userName}")
+ * - Compact frosted stats strip (recipes • favorites • family members)
+ * - Horizontal Favorites shelf (when favorited recipes exist)
+ * - Spaced vertical glass cards showing "بواسطة {author}" (NO crowded merged rows, NO photos)
  */
 @Composable
 fun MainScreenContent(
@@ -83,10 +87,17 @@ fun MainScreenContent(
     onNavigateToAdd: () -> Unit,
     onRecipeClick: (Recipe) -> Unit,
     navigateBackToHome: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    userName: String = "",
+    familyMemberCount: Int = 0,
+    totalRecipeCount: Int = filteredRecipes.size,
+    favoriteCount: Int = filteredRecipes.count { it.isFavorite },
+    hasUnreadNotifications: Boolean = false
 ) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
+    val context = LocalContext.current
     val favoriteRecipes = if (searchQuery.isBlank()) {
         filteredRecipes.filter { it.isFavorite }
     } else {
@@ -103,16 +114,17 @@ fun MainScreenContent(
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = 16.dp,
-                bottom = 124.dp
-            )
+                top = 14.dp,
+                bottom = 128.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Editorial header (heightIn prevents Arabic font metrics from clipping the subtitle!)
+            // Unified Header (identical height & icon positions across Home and Recipes)
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 64.dp),
+                        .heightIn(min = 68.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -124,7 +136,7 @@ fun MainScreenContent(
                         Text(
                             text = s.appName,
                             color = c.textPrimary,
-                            fontSize = 30.sp,
+                            fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.4).sp,
                             maxLines = 1,
@@ -132,22 +144,63 @@ fun MainScreenContent(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${filteredRecipes.size} ${s.recipesCountSuffix}",
-                            color = c.textMuted,
+                            text = if (userName.isNotBlank()) "أهلاً يا $userName" else "${filteredRecipes.size} ${s.recipesCountSuffix}",
+                            color = c.textSecondary,
                             fontSize = 13.sp,
                             lineHeight = 18.sp
                         )
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    GlassSettingsButton(
-                        onClick = onOpenSettings,
-                        contentDescription = s.moreTitle
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GlassNotificationButton(
+                            onClick = onOpenNotifications,
+                            hasUnread = hasUnreadNotifications,
+                            contentDescription = "الإشعارات"
+                        )
+                        GlassSettingsButton(
+                            onClick = onOpenSettings,
+                            contentDescription = s.moreTitle
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(18.dp))
             }
 
-            // Frosted Liquid Glass Search Bar
+            // Compact frosted stats strip
+            item {
+                LiquidGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 20.dp,
+                    strong = false
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        StatChip(value = "$totalRecipeCount", label = "وصفة")
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(18.dp)
+                                .background(c.divider)
+                        )
+                        StatChip(value = "$favoriteCount", label = "مفضلة")
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(18.dp)
+                                .background(c.divider)
+                        )
+                        StatChip(value = "${maxOf(1, familyMemberCount)}", label = "في العيلة")
+                    }
+                }
+            }
+
+            // Frosted Search Bar
             item {
                 LiquidGlassSurface(
                     modifier = Modifier
@@ -205,14 +258,14 @@ fun MainScreenContent(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(22.dp))
             }
 
-            // Favorites shelf (shows only when at least 1 recipe is favorited)
+            // Horizontal Favorites shelf (shows only when favorites exist)
             if (favoriteRecipes.isNotEmpty()) {
                 item {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Row(
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -229,14 +282,16 @@ fun MainScreenContent(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp)
+                        contentPadding = PaddingValues(vertical = 2.dp)
                     ) {
                         items(favoriteRecipes, key = { "fav_${it.id}" }) { fav ->
+                            val author = FamilySyncManager.getRecipeAuthor(context, fav.id)
                             LiquidGlassSurface(
                                 modifier = Modifier
-                                    .widthIn(min = 152.dp, max = 210.dp)
+                                    .widthIn(min = 160.dp, max = 215.dp)
                                     .clickable { onRecipeClick(fav) },
                                 cornerRadius = 22.dp,
                                 strong = true
@@ -270,21 +325,31 @@ fun MainScreenContent(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    if (author.isNotBlank()) {
+                                        Text(
+                                            text = "بواسطة $author",
+                                            color = c.accentDeep,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(18.dp))
                 }
             }
 
+            // Section header
             item {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = if (searchQuery.isBlank()) s.recentRecipesTitle else s.allRecipesTitle,
                     color = c.textSecondary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
 
@@ -328,28 +393,37 @@ fun MainScreenContent(
                     }
                 }
             } else {
-                item {
-                    LiquidGlassSurface(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 28.dp
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            filteredRecipes.forEachIndexed { index, recipe ->
-                                RecipeRowItem(
-                                    recipe = recipe,
-                                    onClick = { onRecipeClick(recipe) }
-                                )
-                                if (index < filteredRecipes.lastIndex) {
-                                    HairlineDivider(
-                                        modifier = Modifier.padding(horizontal = 18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                // Clean spaced vertical glass cards (NO photos, NO square grid)
+                items(filteredRecipes, key = { it.id }) { recipe ->
+                    RecipeCard(
+                        recipe = recipe,
+                        onClick = { onRecipeClick(recipe) }
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StatChip(value: String, label: String) {
+    val c = NadiaTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(
+            text = value,
+            color = c.textPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = label,
+            color = c.textSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 
@@ -360,15 +434,20 @@ fun RecipeRowItem(
 ) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
+    val context = LocalContext.current
+    val author = FamilySyncManager.getRecipeAuthor(context, recipe.id)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 17.dp),
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
                 text = recipe.title,
                 color = c.textPrimary,
@@ -377,24 +456,45 @@ fun RecipeRowItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (recipe.ingredients.isNotEmpty() || !recipe.notes.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
-                val subtitle = buildString {
-                    if (recipe.ingredients.isNotEmpty()) {
-                        append("${recipe.ingredients.size} ${s.ingredientsWord}")
-                    }
-                    if (!recipe.notes.isNullOrBlank()) {
-                        if (isNotEmpty()) append(" • ")
-                        append(recipe.notes.trim())
-                    }
+            val subtitle = buildString {
+                if (recipe.ingredients.isNotEmpty()) {
+                    append("${recipe.ingredients.size} ${s.ingredientsWord}")
                 }
-                if (subtitle.isNotBlank()) {
+                if (!recipe.notes.isNullOrBlank()) {
+                    if (isNotEmpty()) append(" • ")
+                    append(recipe.notes.trim())
+                }
+            }
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    color = c.textMuted,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (author.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(c.accentSoft)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Person,
+                        contentDescription = null,
+                        tint = c.accentDeep,
+                        modifier = Modifier.size(11.dp)
+                    )
                     Text(
-                        text = subtitle,
-                        color = c.textMuted,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = "تمت الإضافة بواسطة $author",
+                        color = c.accentDeep,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -404,8 +504,8 @@ fun RecipeRowItem(
             Icon(
                 imageVector = Icons.Filled.Favorite,
                 contentDescription = null,
-                tint = c.heartRed.copy(alpha = 0.85f),
-                modifier = Modifier.size(16.dp)
+                tint = c.heartRed.copy(alpha = 0.90f),
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -420,7 +520,8 @@ fun RecipeCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        cornerRadius = 24.dp
+        cornerRadius = 24.dp,
+        strong = false
     ) {
         RecipeRowItem(
             recipe = recipe,

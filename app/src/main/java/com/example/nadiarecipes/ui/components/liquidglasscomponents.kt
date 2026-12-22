@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -937,6 +938,141 @@ fun VoiceRecordingOrb(
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(38.dp)
+            )
+        }
+    }
+}
+
+
+/**
+ * Circular Liquid Glass Notification bell button (exact twin of GlassSettingsButton).
+ */
+@Composable
+fun GlassNotificationButton(
+    onClick: () -> Unit,
+    hasUnread: Boolean = false,
+    modifier: Modifier = Modifier,
+    contentDescription: String = "Notifications"
+) {
+    val c = NadiaTheme.colors
+    val haptics = LocalHapticFeedback.current
+    Box(modifier = modifier.size(44.dp)) {
+        LiquidGlassSurface(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onClick()
+                },
+            cornerRadius = 22.dp,
+            strong = true
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.Notifications,
+                    contentDescription = contentDescription,
+                    tint = c.textPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        if (hasUnread) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 7.dp, end = 7.dp)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(c.accentDeep)
+            )
+        }
+    }
+}
+
+/**
+ * Flowing live iridescent aurora soundwave ribbon (Gemini Live style).
+ * Reacts smoothly in real time to microphone `amplitude` (0f..1f) while recording.
+ */
+@Composable
+fun AuroraSoundRibbon(
+    isRecording: Boolean,
+    isPaused: Boolean,
+    amplitude: Float,
+    modifier: Modifier = Modifier
+) {
+    val c = NadiaTheme.colors
+    val smoothAmp by animateFloatAsState(
+        targetValue = if (isRecording && !isPaused) amplitude.coerceIn(0.08f, 1f) else 0.14f,
+        animationSpec = tween(durationMillis = 120, easing = LinearEasing),
+        label = "ribbonAmp"
+    )
+    val inf = rememberInfiniteTransition(label = "ribbonFlow")
+    val phase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isRecording && !isPaused) 2400 else 5600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ribbonPhase"
+    )
+
+    val waveColors = listOf(
+        c.auroraColorA,
+        c.accent,
+        c.auroraColorC,
+        c.auroraColorB
+    )
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cy = h / 2f
+        val maxHeight = h * (0.14f + 0.34f * smoothAmp)
+
+        // Draw glowing soft horizontal aura behind the ribbon
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    c.accent.copy(alpha = if (isRecording && !isPaused) 0.32f else 0.14f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.5f, cy),
+                radius = w * 0.42f * (0.85f + 0.25f * smoothAmp)
+            ),
+            radius = w * 0.42f * (0.85f + 0.25f * smoothAmp),
+            center = Offset(w * 0.5f, cy)
+        )
+
+        // Draw 3 layered harmonic sinusoidal ribbons with tapered edges
+        val layers = listOf(
+            Triple(1.0f, 1.0f, 0.92f),
+            Triple(1.45f, 0.72f, 0.62f),
+            Triple(0.75f, 0.52f, 0.44f)
+        )
+        val steps = 80
+        layers.forEachIndexed { layerIdx, (freq, ampScale, alpha) ->
+            val path = androidx.compose.ui.graphics.Path()
+            val phaseShift = phase + layerIdx * 1.3f
+            for (i in 0..steps) {
+                val t = i.toFloat() / steps
+                val x = t * w
+                // Smooth bell envelope so waves taper cleanly to zero at left/right edges
+                val envelope = sin(t * PI).toFloat().let { it * it }
+                val wave = sin((t * 4.5f * freq * PI + phaseShift).toDouble()).toFloat()
+                val y = cy + wave * maxHeight * ampScale * envelope
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(
+                path = path,
+                brush = Brush.horizontalGradient(
+                    colors = waveColors.map { it.copy(alpha = alpha) }
+                ),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = (if (layerIdx == 0) 5.dp else 3.dp).toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
             )
         }
     }
