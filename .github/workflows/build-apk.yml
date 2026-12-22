@@ -2,7 +2,7 @@ name: Build NadiaRecipes APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
@@ -12,44 +12,47 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Make gradlew executable
+      - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Read versionName
-        id: ver
-        run: |
-          V=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n 1)
-          echo "name=$V" >> "$GITHUB_OUTPUT"
-          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+      - name: Create local.properties
+        run: echo "gemini.api.key=${{ secrets.GEMINI_API_KEY }}" > local.properties
 
-      - name: Inject Gemini API Key
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: echo "gemini.api.key=$GEMINI_API_KEY" > local.properties
+      - name: Create google-services.json
+        run: |
+          cat <<'EOF' > app/google-services.json
+          ${{ secrets.GOOGLE_SERVICES_JSON }}
+          EOF
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-configuration-cache
 
-      - name: Rename APK with version
-        run: cp app/build/outputs/apk/debug/app-debug.apk "NadiaRecipes-${{ steps.ver.outputs.tag }}.apk"
+      - name: Extract version and rename APK
+        id: ver
+        run: |
+          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build/gradle.kts 2>/dev/null || grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n1)
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          cp app/build/outputs/apk/debug/app-debug.apk "NadiaRecipes-v${VER}.apk"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NadiaRecipes-v${{ steps.ver.outputs.version }}
+          path: NadiaRecipes-v${{ steps.ver.outputs.version }}.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.ver.outputs.tag }}
-          name: "NadiaRecipes ${{ steps.ver.outputs.tag }}"
-          body: "${{ github.event.head_commit.message }}"
-          files: "NadiaRecipes-${{ steps.ver.outputs.tag }}.apk"
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: NadiaRecipes v${{ steps.ver.outputs.version }}
+          body: ${{ github.event.head_commit.message }}
+          files: NadiaRecipes-v${{ steps.ver.outputs.version }}.apk
+          make_latest: true

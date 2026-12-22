@@ -11,3 +11,4 @@
 *.keystore
 *.jks
 *.apk
+app/google-services.json
