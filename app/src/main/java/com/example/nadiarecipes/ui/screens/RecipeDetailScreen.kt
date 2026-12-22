@@ -20,6 +20,7 @@ import com.example.nadiarecipes.data.repository.RecipeTranslator
 import com.example.nadiarecipes.data.sync.FamilySyncManager
 import com.example.nadiarecipes.ui.theme.AppLanguage
 import com.example.nadiarecipes.ui.theme.LocalAppLanguage
+import com.example.nadiarecipes.ui.theme.LocalAppStrings
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -204,6 +205,7 @@ fun RecipeDetailScreen(
     onOpenRecipe: (Recipe) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val s = LocalAppStrings.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
     var transcriptExpanded by remember { mutableStateOf(false) }
@@ -482,13 +484,13 @@ fun RecipeDetailScreen(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        "التسجيل الصوتي الأصلي 🎙️",
+                                        s.audioTitle,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = EmeraldDark
                                     )
                                     Text(
-                                        "اضغطي للاستماع لوصفة ماما للطبخة",
+                                        s.audioSubtitle,
                                         fontSize = 12.sp,
                                         color = EmeraldSecondary
                                     )
@@ -560,17 +562,16 @@ fun RecipeDetailScreen(
                                         fontWeight = FontWeight.Medium,
                                         color = EmeraldDark
                                     )
-                                    val qtyText = if (ingredient.amount != "غير محدد" || ingredient.unit != "غير محدد") {
-                                        "${ingredient.amount} ${ingredient.unit}${ingredient.grams?.let { " (${it}جم)" } ?: ""}".trim()
-                                    } else {
-                                        "حسب الرغبة"
-                                    }
+                                    val qtyParts = listOf(ingredient.amount, ingredient.unit)
+                                        .map { it.trim() }
+                                        .filter { it.isNotBlank() && it != "غير محدد" && it != "حسب الرغبة" && it != "none" }
+                                    val qtyText = if (qtyParts.isNotEmpty()) qtyParts.joinToString(" ") else s.toTasteLabel
                                     Text(
                                         qtyText,
                                         fontSize = 13.sp,
                                         color = EmeraldButton,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontStyle = if (qtyText == "حسب الرغبة") FontStyle.Italic else FontStyle.Normal
+                                        fontStyle = if (qtyText == s.toTasteLabel) FontStyle.Italic else FontStyle.Normal
                                     )
                                 }
                             }

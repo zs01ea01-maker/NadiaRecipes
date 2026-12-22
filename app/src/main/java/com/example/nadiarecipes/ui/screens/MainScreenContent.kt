@@ -145,7 +145,7 @@ fun MainScreenContent(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = if (userName.isNotBlank()) "أهلاً يا $userName" else "${filteredRecipes.size} ${s.recipesCountSuffix}",
+                            text = if (userName.isNotBlank()) "${s.greetingPrefix} $userName" else "${filteredRecipes.size} ${s.recipesCountSuffix}",
                             color = c.textSecondary,
                             fontSize = 13.sp,
                             lineHeight = 18.sp
@@ -158,7 +158,7 @@ fun MainScreenContent(
                         GlassNotificationButton(
                             onClick = onOpenNotifications,
                             hasUnread = hasUnreadNotifications,
-                            contentDescription = "الإشعارات"
+                            contentDescription = s.notificationsTitle
                         )
                         GlassSettingsButton(
                             onClick = onOpenSettings,
@@ -182,21 +182,21 @@ fun MainScreenContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        StatChip(value = "$totalRecipeCount", label = "وصفة")
+                        StatChip(value = "$totalRecipeCount", label = s.recipesCountSuffix)
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
                                 .height(18.dp)
                                 .background(c.divider)
                         )
-                        StatChip(value = "$favoriteCount", label = "مفضلة")
+                        StatChip(value = "$favoriteCount", label = s.favoritesStatLabel)
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
                                 .height(18.dp)
                                 .background(c.divider)
                         )
-                        StatChip(value = "${maxOf(1, familyMemberCount)}", label = "في العيلة")
+                        StatChip(value = "${maxOf(1, familyMemberCount)}", label = s.familyStatLabel)
                     }
                 }
             }
@@ -277,7 +277,7 @@ fun MainScreenContent(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "المفضلة",
+                            text = s.favoritesTitle,
                             color = c.textSecondary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
@@ -420,7 +420,7 @@ fun RecipeRowItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -482,7 +482,7 @@ fun RecipeCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        cornerRadius = 20.dp,
+        cornerRadius = 18.dp,
         strong = false
     ) {
         RecipeRowItem(

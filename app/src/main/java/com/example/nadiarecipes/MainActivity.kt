@@ -1,4 +1,5 @@
 package com.example.nadiarecipes
+import androidx.compose.ui.layout.ContentScale
 
 import android.Manifest
 import android.content.ClipData
@@ -14,7 +15,6 @@ import com.example.nadiarecipes.ui.components.HairlineDivider
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassBottomBar
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
-import com.example.nadiarecipes.ui.components.NadiaPotLogo
 import com.example.nadiarecipes.ui.components.LiquidNavItem
 import com.example.nadiarecipes.ui.components.VoiceWaveform
 import com.example.nadiarecipes.ui.theme.AppLanguage
@@ -671,7 +671,7 @@ private fun NadiaRecipesApp(
                                     color = NadiaTheme.colors.textPrimary
                                 )
                                 Text(
-                                    text = if (author.isNotBlank()) "تمت الإضافة بواسطة $author" else "وصفة في كتاب العيلة",
+                                    text = if (author.isNotBlank()) "تمت الإضافة بواسطة $author" else s.recipesInBookFormat,
                                     fontSize = 12.sp,
                                     color = NadiaTheme.colors.textMuted
                                 )
@@ -745,21 +745,29 @@ private fun SplashScreen() {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        // Full-screen sweeping iridescent prismatic shimmer (Nano Banana 3 style)
-        IridescentShimmerBackdrop()
+        // Smooth animated liquid-glass aurora backdrop on EVERY theme (Ocean / Light / Dark)
+        LiquidGlassBackdrop(animated = true)
+
+        val splashRes = when (c.mode) {
+            AppThemeMode.SUNSET -> R.drawable.splash_icon_sunset
+            AppThemeMode.PEARL -> R.drawable.splash_icon_light
+            AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_dark
+        }
 
         Column(
             modifier = Modifier
                 .scale(scale.value)
                 .alpha(alpha.value),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            NadiaPotLogo(
-                modifier = Modifier.size(124.dp),
-                tint = c.textPrimary,
-                accentTint = c.accentDeep,
-                animated = true
+            Image(
+                painter = painterResource(id = splashRes),
+                contentDescription = s.appName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(116.dp)
+                    .clip(RoundedCornerShape(26.dp))
             )
             Text(
                 text = s.appName,
@@ -767,6 +775,11 @@ private fun SplashScreen() {
                 fontWeight = FontWeight.Bold,
                 color = c.textPrimary,
                 letterSpacing = (-0.4).sp
+            )
+            Text(
+                text = s.splashSubtitle,
+                fontSize = 13.sp,
+                color = c.textSecondary
             )
         }
     }
@@ -854,6 +867,7 @@ private fun RecipesListTab(
     userName: String = ""
 ) {
     val c = NadiaTheme.colors
+    val s = LocalAppStrings.current
     Box(modifier = Modifier.fillMaxSize()) {
         LiquidGlassBackdrop(animated = true)
         LazyColumn(
@@ -895,7 +909,7 @@ private fun RecipesListTab(
                     ) {
                         GlassNotificationButton(
                             onClick = onOpenNotifications,
-                            contentDescription = "الإشعارات"
+                            contentDescription = s.notificationsTitle
                         )
                         GlassSettingsButton(onClick = onOpenSettings)
                     }
@@ -1023,11 +1037,18 @@ private fun MoreTab(
                         strong = true
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            NadiaPotLogo(
-                                modifier = Modifier.size(40.dp),
-                                tint = c.textPrimary,
-                                accentTint = c.accentDeep,
-                                animated = false
+                            val previewIconRes = when (themeMode) {
+                                AppThemeMode.SUNSET -> R.drawable.splash_icon_sunset
+                                AppThemeMode.PEARL -> R.drawable.splash_icon_light
+                                AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_dark
+                            }
+                            Image(
+                                painter = painterResource(id = previewIconRes),
+                                contentDescription = s.appName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(16.dp))
                             )
                         }
                     }
@@ -1066,9 +1087,9 @@ private fun MoreTab(
                         }
                         // Sleek 3-theme pill selector: Sunset / Pearl / Obsidian
                         val labels = when (currentLanguage) {
-                            AppLanguage.AR -> Triple("غروب", "لؤلؤي", "داكن")
+                            AppLanguage.AR -> Triple(s.oceanThemeName, s.lightMode, s.darkMode)
                             AppLanguage.EN -> Triple("Sunset", "Pearl", "Obsidian")
-                            AppLanguage.DE -> Triple("Sunset", "Perle", "Dunkel")
+                            AppLanguage.DE -> Triple(s.oceanThemeName, s.lightMode, s.darkMode)
                             AppLanguage.RU -> Triple("Закат", "Жемчуг", "Тёмный")
                         }
                         Row(
@@ -1147,13 +1168,13 @@ private fun MoreTab(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (userName.isNotBlank()) "أهلاً، $userName" else "حساب العيلة",
+                                text = if (userName.isNotBlank()) "${s.greetingPrefix} $userName" else "حساب العيلة",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = c.textPrimary
                             )
                             Text(
-                                text = "المزامنة شغالة تلقائياً مع العيلة",
+                                text = s.syncActiveSubtitle,
                                 fontSize = 12.sp,
                                 color = c.textMuted
                             )
@@ -1198,14 +1219,14 @@ private fun MoreTab(
                     ) {
                         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("إرسال دعوة ورابط التحميل", fontWeight = FontWeight.Bold)
+                        Text(s.sendInviteButton, fontWeight = FontWeight.Bold)
                     }
 
                     if (familyMembers.isNotEmpty()) {
                         HairlineDivider()
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "أعضاء العيلة (${familyMembers.size})",
+                                text =  "${s.familyMembersTitle} (${familyMembers.size})",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = c.textSecondary
@@ -1222,7 +1243,7 @@ private fun MoreTab(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = if (member == userName) "$member (أنت)" else member,
+                                        text = if (member == userName) "$member ${s.youSuffix}" else member,
                                         fontSize = 14.sp,
                                         color = c.textPrimary,
                                         fontWeight = if (member == userName) FontWeight.Bold else FontWeight.Normal,
@@ -1407,6 +1428,7 @@ private fun AddRecipeTab(
     onAudioPathChange: (String?) -> Unit,
     onSaveRecipe: (Recipe) -> Unit
 ) {
+    val s = LocalAppStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -1580,7 +1602,7 @@ private fun AddRecipeTab(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                "إضافة وصفة جديدة",
+                s.addRecipeTitle,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = NadiaTheme.colors.textPrimary
@@ -1590,7 +1612,7 @@ private fun AddRecipeTab(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = NadiaTheme.colors.glassSurface,
-                border = BorderStroke(0.75.dp, NadiaTheme.colors.glassBorder)
+                border = BorderStroke(0.6.dp, NadiaTheme.colors.glassBorder)
             ) {
                 Row(
                     modifier = Modifier
@@ -1599,13 +1621,13 @@ private fun AddRecipeTab(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ModePill(
-                        label = "بالصوت",
+                        label = s.voiceModeTab,
                         selected = isVoiceMode,
                         onClick = { isVoiceMode = true },
                         modifier = Modifier.weight(1f)
                     )
                     ModePill(
-                        label = "بالكتابة الحرة",
+                        label = s.writeModeTab,
                         selected = !isVoiceMode,
                         onClick = {
                             if (isVoiceMode) onPickNextMessage()
@@ -1828,9 +1850,9 @@ private fun AddRecipeTab(
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
                         Text(
-                            if (isRecording && !isPaused) "جاري التسجيل... اضغط إيقاف لما تخلص"
-                            else if (isPaused) "متوقف مؤقتاً — تحب تكمل التسجيل؟"
-                            else "اضغط وابدأ احكي الوصفة بطبيعتك",
+                            if (isRecording && !isPaused) s.recordingPromptActive
+                            else if (isPaused) s.recordingPromptPaused
+                            else s.recordingPromptIdle,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = NadiaTheme.colors.textPrimary,
@@ -1956,7 +1978,7 @@ private fun AddRecipeTab(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isRecording) "إيقاف وحفظ" else "ابدأ تسجيل",
+                                    text = if (isRecording) s.stopAndSaveButton else s.startRecordingButton,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1969,7 +1991,7 @@ private fun AddRecipeTab(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(26.dp),
                     color = NadiaTheme.colors.glassSurface,
-                    border = BorderStroke(0.75.dp, NadiaTheme.colors.glassBorder)
+                    border = BorderStroke(0.6.dp, NadiaTheme.colors.glassBorder)
                 ) {
                     Column(
                         modifier = Modifier
@@ -2091,7 +2113,7 @@ private fun AddRecipeTab(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     color = NadiaTheme.colors.glassSurfaceStrong,
-                    border = BorderStroke(0.75.dp, NadiaTheme.colors.glassBorder)
+                    border = BorderStroke(0.6.dp, NadiaTheme.colors.glassBorder)
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),

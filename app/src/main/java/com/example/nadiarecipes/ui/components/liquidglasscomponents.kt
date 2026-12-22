@@ -184,28 +184,26 @@ fun LiquidGlassSurface(
     val shape = RoundedCornerShape(cornerRadius)
     val fillBrush = Brush.verticalGradient(
         colors = if (strong) {
-            listOf(c.glassSurfaceStrong, c.glassSurface)
+            listOf(c.glassSurfaceStrong, c.glassSurfaceStrong.copy(alpha = (c.glassSurfaceStrong.alpha - 0.04f).coerceAtLeast(0.84f)))
         } else {
             listOf(
                 c.glassSurface,
-                c.glassSurface.copy(alpha = (c.glassSurface.alpha - 0.14f).coerceAtLeast(0.24f))
+                c.glassSurface.copy(alpha = (c.glassSurface.alpha - 0.05f).coerceAtLeast(0.78f))
             )
         }
     )
     val rimBrush = Brush.linearGradient(
         colors = if (c.isDark) {
             listOf(
-                c.glassBorderHighlight,
+                c.glassBorderHighlight.copy(alpha = 0.22f),
                 c.glassBorder,
-                c.auroraColorA.copy(alpha = 0.38f),
-                c.glassBorder.copy(alpha = 0.28f)
+                c.glassBorder.copy(alpha = 0.08f)
             )
         } else {
             listOf(
-                Color.White.copy(alpha = 0.96f),
+                Color.White.copy(alpha = 0.65f),
                 c.glassBorder,
-                c.glassShadowTint.copy(alpha = 0.18f),
-                c.auroraColorB.copy(alpha = 0.28f)
+                c.glassBorder.copy(alpha = 0.08f)
             )
         }
     )
@@ -214,7 +212,7 @@ fun LiquidGlassSurface(
         modifier = modifier
             .clip(shape)
             .background(fillBrush, shape)
-            .border(width = 1.dp, brush = rimBrush, shape = shape),
+            .border(width = 0.6.dp, brush = rimBrush, shape = shape),
         content = content
     )
 }

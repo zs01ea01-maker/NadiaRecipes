@@ -17,15 +17,22 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 enum class AppThemeMode(val key: String) {
-    SUNSET("sunset"),
-    PEARL("pearl"),
-    OBSIDIAN("obsidian");
+    /** Internal enum name kept as SUNSET for AndroidManifest activity-alias compatibility; represents the new Ocean-Teal ("بحري") theme. */
+    SUNSET("ocean"),
+    /** Clean Light ("فاتح"). */
+    PEARL("light"),
+    /** Rich Dark ("غامق"). */
+    OBSIDIAN("dark");
 
     val isDark: Boolean get() = this == OBSIDIAN
 
     companion object {
-        fun fromKey(key: String?): AppThemeMode =
-            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: SUNSET
+        fun fromKey(key: String?): AppThemeMode = when (key?.lowercase()) {
+            "ocean", "sunset" -> SUNSET
+            "light", "pearl" -> PEARL
+            "dark", "obsidian" -> OBSIDIAN
+            else -> SUNSET
+        }
     }
 }
 
@@ -65,121 +72,124 @@ data class NadiaColors(
 )
 
 /**
- * 1. Sunset Opal (Rich Warm Light) — Deep glowing peach, warm orchid & amber aurora behind true frosted glass
+ * 1. Ocean Teal ("بحري") — Calm sea-glass mist with smooth animated aqua/teal/gold aurora and rich solid frosted cards.
  */
-val SunsetOpalColors = NadiaColors(
+val OceanTealColors = NadiaColors(
     mode = AppThemeMode.SUNSET,
     isDark = false,
-    background = Color(0xFFF3E2D6),
-    backgroundOrbPrimary = Color(0xFFEDA07F),
-    backgroundOrbSecondary = Color(0xFFC4A1E6),
-    auroraColorA = Color(0xFFEB8965),
-    auroraColorB = Color(0xFFB58CE0),
-    auroraColorC = Color(0xFFF2BE78),
-    auroraColorD = Color(0xFFEB9CB2),
-    surface = Color(0xFFFFF8F4),
-    glassSurface = Color(0x6BFFFFFF),
-    glassSurfaceStrong = Color(0x99FFFFFF),
-    glassCapsuleActive = Color(0xB8FFFFFF),
-    glassBorder = Color(0x9EFFFFFF),
-    glassBorderHighlight = Color(0xF5FFFFFF),
-    glassShadowTint = Color(0x245C2E1A),
-    accent = Color(0xFFE8785A),
-    accentDeep = Color(0xFFCC5335),
-    accentSoft = Color(0x30E8785A),
+    background = Color(0xFFE7F0F0),
+    backgroundOrbPrimary = Color(0xFF9AD0CE),
+    backgroundOrbSecondary = Color(0xFFB5CCE0),
+    auroraColorA = Color(0xFF56A8A6),
+    auroraColorB = Color(0xFF6DA1C9),
+    auroraColorC = Color(0xFFE5CFA3),
+    auroraColorD = Color(0xFF8FD0C0),
+    surface = Color(0xFFF6FAFA),
+    glassSurface = Color(0xD6FFFFFF),        // 84% solid frosted white — NO hollow boxes!
+    glassSurfaceStrong = Color(0xEBFFFFFF),  // 92% solid frosted white
+    glassCapsuleActive = Color(0xFFFFFFFF),
+    glassBorder = Color(0x2218494D),         // ultra-subtle hairline (13%) — NO harsh white wireframes!
+    glassBorderHighlight = Color(0x80FFFFFF),
+    glassShadowTint = Color(0x140E3B43),
+    accent = Color(0xFF288285),
+    accentDeep = Color(0xFF1C6B6E),
+    accentSoft = Color(0x1E1C6B6E),
     onAccent = Color(0xFFFFFFFF),
-    textPrimary = Color(0xFF231612),
-    textSecondary = Color(0xFF563F36),
-    textMuted = Color(0xFF7D655B),
-    divider = Color(0x26563F36),
-    heartRed = Color(0xFFE0484F),
-    recordingRed = Color(0xFFD9533E),
-    recordingRedSoft = Color(0x2AD9533E),
-    orbCoreLight = Color(0xFFFFC7B0),
-    orbCoreDeep = Color(0xFFD96446),
-    orbRingA = Color(0xFFEF9E80),
-    orbRingB = Color(0xFFBC96E3)
+    textPrimary = Color(0xFF132629),
+    textSecondary = Color(0xFF3E5A5E),
+    textMuted = Color(0xFF6B8488),
+    divider = Color(0x1A18494D),
+    heartRed = Color(0xFFD94A56),
+    recordingRed = Color(0xFFD14B43),
+    recordingRedSoft = Color(0x20D14B43),
+    orbCoreLight = Color(0xFFB0E2DF),
+    orbCoreDeep = Color(0xFF1C6B6E),
+    orbRingA = Color(0xFF5EB5B2),
+    orbRingB = Color(0xFF7CAFD4)
 )
 
 /**
- * 2. Pure Pearl Opal (Luminous Crystal Light) — Aqua, periwinkle & rose pearl aurora visible right through glass
+ * 2. Clean Light ("فاتح") — Cool alabaster-mist with smooth animated sapphire/pearl aurora and milky-white solid cards.
  */
-val PurePearlOpalColors = NadiaColors(
+val CleanLightColors = NadiaColors(
     mode = AppThemeMode.PEARL,
     isDark = false,
-    background = Color(0xFFE3ECF6),
-    backgroundOrbPrimary = Color(0xFF6BC0E0),
-    backgroundOrbSecondary = Color(0xFF9B98E8),
-    auroraColorA = Color(0xFF5BB8DB),
-    auroraColorB = Color(0xFF8B8CE8),
-    auroraColorC = Color(0xFFE894BF),
-    auroraColorD = Color(0xFF7AD6C9),
-    surface = Color(0xFFF6F9FE),
-    glassSurface = Color(0x61FFFFFF),
-    glassSurfaceStrong = Color(0x94FFFFFF),
-    glassCapsuleActive = Color(0xBDFFFFFF),
-    glassBorder = Color(0xA8FFFFFF),
-    glassBorderHighlight = Color(0xF5FFFFFF),
-    glassShadowTint = Color(0x24162A42),
-    accent = Color(0xFF4A8CC2),
-    accentDeep = Color(0xFF2C679B),
-    accentSoft = Color(0x2B4A8CC2),
+    background = Color(0xFFEDF2F7),
+    backgroundOrbPrimary = Color(0xFF9AC5E8),
+    backgroundOrbSecondary = Color(0xFFBFC6EE),
+    auroraColorA = Color(0xFF6CA8DB),
+    auroraColorB = Color(0xFF8EA1E3),
+    auroraColorC = Color(0xFFA8D8E6),
+    auroraColorD = Color(0xFFD7CEE8),
+    surface = Color(0xFFF8FAFD),
+    glassSurface = Color(0xDBFFFFFF),        // 86% solid milky glass
+    glassSurfaceStrong = Color(0xF0FFFFFF),  // 94% solid milky glass
+    glassCapsuleActive = Color(0xFFFFFFFF),
+    glassBorder = Color(0x1F1E3A54),         // ultra-subtle slate hairline (12%)
+    glassBorderHighlight = Color(0x88FFFFFF),
+    glassShadowTint = Color(0x14172B40),
+    accent = Color(0xFF3D73A3),
+    accentDeep = Color(0xFF2C5E8A),
+    accentSoft = Color(0x1C2C5E8A),
     onAccent = Color(0xFFFFFFFF),
-    textPrimary = Color(0xFF141E2B),
-    textSecondary = Color(0xFF3E5066),
-    textMuted = Color(0xFF65788F),
-    divider = Color(0x241C314A),
-    heartRed = Color(0xFFE0485C),
-    recordingRed = Color(0xFFDA5A68),
-    recordingRedSoft = Color(0x28DA5A68),
-    orbCoreLight = Color(0xFFBFE6FA),
-    orbCoreDeep = Color(0xFF3C7EB5),
-    orbRingA = Color(0xFF70C4E6),
-    orbRingB = Color(0xFF9E9BE8)
+    textPrimary = Color(0xFF16212C),
+    textSecondary = Color(0xFF425466),
+    textMuted = Color(0xFF6D7E91),
+    divider = Color(0x1A1E3A54),
+    heartRed = Color(0xFFD94A5E),
+    recordingRed = Color(0xFFD24D5C),
+    recordingRedSoft = Color(0x20D24D5C),
+    orbCoreLight = Color(0xFFC7E0F7),
+    orbCoreDeep = Color(0xFF2C5E8A),
+    orbRingA = Color(0xFF75B0DE),
+    orbRingB = Color(0xFF9DA7E3)
 )
 
 /**
- * 3. Obsidian Sunset (Dark Smoked Glass) — Deep espresso-obsidian with warm coral/amber/lavender aurora
+ * 3. Rich Dark ("غامق") — Deep obsidian with smooth animated champagne-gold/cyan aurora and SOLID smoked-graphite cards.
  */
-val ObsidianSunsetColors = NadiaColors(
+val RichDarkColors = NadiaColors(
     mode = AppThemeMode.OBSIDIAN,
     isDark = true,
-    background = Color(0xFF0A0809),
-    backgroundOrbPrimary = Color(0xFF4A251E),
-    backgroundOrbSecondary = Color(0xFF2F2042),
-    auroraColorA = Color(0xFFE47B5E),
-    auroraColorB = Color(0xFF835AB3),
-    auroraColorC = Color(0xFFDBA163),
-    auroraColorD = Color(0xFF4A8BA8),
-    surface = Color(0xFF1E191B),
-    glassSurface = Color(0x70261F21),
-    glassSurfaceStrong = Color(0xA32C2326),
-    glassCapsuleActive = Color(0x52F0917A),
-    glassBorder = Color(0x47FFFFFF),
-    glassBorderHighlight = Color(0x88FFFFFF),
+    background = Color(0xFF0A0D12),
+    backgroundOrbPrimary = Color(0xFF1D293B),
+    backgroundOrbSecondary = Color(0xFF2E261E),
+    auroraColorA = Color(0xFFD9B277),
+    auroraColorB = Color(0xFF4E7CA8),
+    auroraColorC = Color(0xFF6E5C8A),
+    auroraColorD = Color(0xFF2F5E68),
+    surface = Color(0xFF171C26),
+    glassSurface = Color(0xDE161B24),        // 87% SOLID smoked graphite — NO hollow wireframe look!
+    glassSurfaceStrong = Color(0xEE1D2330),  // 93% SOLID elevated graphite
+    glassCapsuleActive = Color(0x36E0BC83),
+    glassBorder = Color(0x1CFFFFFF),         // ultra-faint hairline (11%) — NO bright white lines!
+    glassBorderHighlight = Color(0x33FFFFFF),
     glassShadowTint = Color(0x66000000),
-    accent = Color(0xFFF2957E),
-    accentDeep = Color(0xFFED8266),
-    accentSoft = Color(0x36F2957E),
-    onAccent = Color(0xFF160D0B),
-    textPrimary = Color(0xFFF9F3F0),
-    textSecondary = Color(0xFFD1C3BD),
-    textMuted = Color(0xFF9A8A84),
-    divider = Color(0x33FFFFFF),
-    heartRed = Color(0xFFF0676E),
-    recordingRed = Color(0xFFF27D66),
-    recordingRedSoft = Color(0x30F27D66),
-    orbCoreLight = Color(0xFFFFC9B4),
-    orbCoreDeep = Color(0xFFDF6C52),
-    orbRingA = Color(0xFFF2A086),
-    orbRingB = Color(0xFF946EC2)
+    accent = Color(0xFFE0BC83),
+    accentDeep = Color(0xFFD6AE6E),
+    accentSoft = Color(0x28E0BC83),
+    onAccent = Color(0xFF14110C),
+    textPrimary = Color(0xFFF3F5F8),
+    textSecondary = Color(0xFFB5BECC),
+    textMuted = Color(0xFF7E8899),
+    divider = Color(0x1CFFFFFF),
+    heartRed = Color(0xFFEF6B73),
+    recordingRed = Color(0xFFE86A5E),
+    recordingRedSoft = Color(0x28E86A5E),
+    orbCoreLight = Color(0xFFF2DCB4),
+    orbCoreDeep = Color(0xFFC99B58),
+    orbRingA = Color(0xFFE0BC83),
+    orbRingB = Color(0xFF5D8BB8)
 )
 
-// Keep aliases for backward compatibility
-val LightNadiaColors = SunsetOpalColors
-val DarkNadiaColors = ObsidianSunsetColors
+// Backward-compatible aliases
+val SunsetOpalColors = OceanTealColors
+val PurePearlOpalColors = CleanLightColors
+val ObsidianSunsetColors = RichDarkColors
+val LightNadiaColors = CleanLightColors
+val DarkNadiaColors = RichDarkColors
 
-val LocalNadiaColors = staticCompositionLocalOf { SunsetOpalColors }
+val LocalNadiaColors = staticCompositionLocalOf { OceanTealColors }
 
 object NadiaTheme {
     val colors: NadiaColors
@@ -194,9 +204,9 @@ fun NadiaRecipesTheme(
     content: @Composable () -> Unit
 ) {
     val nadiaColors = when (themeMode) {
-        AppThemeMode.SUNSET -> SunsetOpalColors
-        AppThemeMode.PEARL -> PurePearlOpalColors
-        AppThemeMode.OBSIDIAN -> ObsidianSunsetColors
+        AppThemeMode.SUNSET -> OceanTealColors
+        AppThemeMode.PEARL -> CleanLightColors
+        AppThemeMode.OBSIDIAN -> RichDarkColors
     }
 
     val materialColors = if (nadiaColors.isDark) {
