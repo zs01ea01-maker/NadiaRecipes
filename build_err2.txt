@@ -1,0 +1,295 @@
+﻿
+> Configure project :app
+WARNING: The option setting 'android.disallowKotlinSourceSets=false' is experimental.
+The current default is 'true'.
+Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradle.properties file to suppress this warning.
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:generateDebugRFile UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:generateDebugGlobalSynthetics UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :app:mergeLibDexDebug UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeDebugNativeLibs UP-TO-DATE
+> Task :app:stripDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :app:kspDebugKotlin
+
+> Task :app:compileDebugKotlin FAILED
+.\gradlew.bat : e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes
+/MainActivity.kt:32:37 Unresolved reference 'PaintStyle'.
+At line:1 char:641
++ ... diaRecipes; .\gradlew.bat assembleDebug --no-configuration-cache --co ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (e: file:///C:/U...e 'PaintStyle'.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:35:37 Unresolved reference 'LayoutDirection'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:87:72 Unresolved reference 'LayoutDirection'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:90:51 Unresolved reference 'getInstance'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:98:36 Unresolved reference 'filter'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:98:45 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:99:53 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:100:41 Unresolved reference 'title'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:101:40 Unresolved reference 'ingredients'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:101:58 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:102:48 Unresolved reference 'name'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:129:30 Unresolved reference 'graphicsLayer'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:130:38 Unresolved reference 'blurRadiusX'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:130:58 Unresolved reference 'toPx'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:131:38 Unresolved reference 'blurRadiusY'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:131:58 Unresolved reference 'toPx'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:134:39 None of the following candidates is applicable:
+fun verticalGradient(colors: List<Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode = ...): Brush
+fun verticalGradient(vararg colorStops: Pair<Float, Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode 
+= ...): Brush
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:146:30 Unresolved reference 'graphicsLayer'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:147:38 Unresolved reference 'blurRadiusX'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:147:58 Unresolved reference 'toPx'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:148:38 Unresolved reference 'blurRadiusY'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:148:58 Unresolved reference 'toPx'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:151:39 None of the following candidates is applicable:
+fun verticalGradient(colors: List<Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode = ...): Brush
+fun verticalGradient(vararg colorStops: Pair<Float, Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode 
+= ...): Brush
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:163:30 Unresolved reference 'graphicsLayer'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:164:38 Unresolved reference 'blurRadiusX'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:164:58 Unresolved reference 'toPx'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:165:38 Unresolved reference 'blurRadiusY'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:165:58 Unresolved reference 'toPx'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:168:39 None of the following candidates is applicable:
+fun verticalGradient(colors: List<Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode = ...): Brush
+fun verticalGradient(vararg colorStops: Pair<Float, Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode 
+= ...): Brush
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:180:77 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+val Icons.Filled.Home: ImageVector
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:194:77 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+val Icons.Filled.Add: ImageVector
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:201:77 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+val Icons.Filled.Star: ImageVector
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:208:77 Unresolved reference 'Bell'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:213:56 Property delegate must have a 'getValue(Nothing?, KMutableProperty0<*>)' method. None of the following 
+functions is applicable:
+fun FloatState.getValue(thisObj: Any?, property: KProperty<*>): Float
+fun DoubleState.getValue(thisObj: Any?, property: KProperty<*>): Double
+fun IntState.getValue(thisObj: Any?, property: KProperty<*>): Int
+fun LongState.getValue(thisObj: Any?, property: KProperty<*>): Long
+fun <T> State<T>.getValue(thisObj: Any?, property: KProperty<*>): T
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:213:56 Property delegate must have a 'setValue(Nothing?, KMutableProperty0<*>, ERROR CLASS: Ambiguity: getValue, 
+[androidx/compose/runtime/getValue, androidx/compose/runtime/getValue, androidx/compose/runtime/getValue, 
+androidx/compose/runtime/getValue, androidx/compose/runtime/getValue])' method. None of the following functions is 
+applicable:
+fun MutableFloatState.setValue(thisObj: Any?, property: KProperty<*>, value: Float): Unit
+fun MutableDoubleState.setValue(thisObj: Any?, property: KProperty<*>, value: Double): Unit
+fun MutableIntState.setValue(thisObj: Any?, property: KProperty<*>, value: Int): Unit
+fun MutableLongState.setValue(thisObj: Any?, property: KProperty<*>, value: Long): Unit
+fun <T> MutableState<T>.setValue(thisObj: Any?, property: KProperty<*>, value: T): Unit
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:213:59 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:213:59 This material API is experimental and is likely to change or to be removed in the future.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:213:91 Inapplicable candidate(s): fun <T> mutableStateOf(value: T, policy: SnapshotMutationPolicy<T> = ...): 
+MutableState<T>
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:213:91 Return type mismatch: expected 'Boolean', actual 'MutableState<uninferred ERROR CLASS: Cannot infer argument 
+for type parameter T>'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:213:106 Unresolved reference 'ModalBottomSheetValue'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:213:129 Unresolved reference 'ModalBottomSheetValue'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:214:41 Unresolved reference 'ModalBottomSheetLayout'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:219:45 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:220:45 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:229:65 Argument type mismatch: actual type is 'Dp', but 'CardElevation' was expected.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:231:75 Unresolved reference 'colors'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:237:101 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+val Icons.Filled.Favorite: ImageVector
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:243:138 Unresolved reference 'TextAlign'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:245:164 Unresolved reference 'TextAlign'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:249:81 Unresolved reference 'ModalBottomSheetValue'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:265:34 Unresolved reference 'background'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:266:43 None of the following candidates is applicable:
+fun verticalGradient(colors: List<Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode = ...): Brush
+fun verticalGradient(vararg colorStops: Pair<Float, Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode 
+= ...): Brush
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:272:78 Unresolved reference 'IntOffset'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:273:76 Unresolved reference 'IntOffset'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:278:29 None of the following candidates is applicable:
+fun Text(text: String, modifier: Modifier = ..., color: Color = ..., autoSize: TextAutoSize? = ..., fontSize: TextUnit 
+= ..., fontStyle: FontStyle? = ..., fontWeight: FontWeight? = ..., fontFamily: FontFamily? = ..., letterSpacing: 
+TextUnit = ..., textDecoration: TextDecoration? = ..., textAlign: TextAlign? = ..., lineHeight: TextUnit = ..., 
+overflow: TextOverflow = ..., softWrap: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., onTextLayout: 
+((TextLayoutResult) -> Unit)? = ..., style: TextStyle = ...): Unit
+fun Text(text: AnnotatedString, modifier: Modifier = ..., color: Color = ..., autoSize: TextAutoSize? = ..., fontSize: 
+TextUnit = ..., fontStyle: FontStyle? = ..., fontWeight: FontWeight? = ..., fontFamily: FontFamily? = ..., 
+letterSpacing: TextUnit = ..., textDecoration: TextDecoration? = ..., textAlign: TextAlign? = ..., lineHeight: 
+TextUnit = ..., overflow: TextOverflow = ..., softWrap: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., 
+inlineContent: Map<String, InlineTextContent> = ..., onTextLayout: (TextLayoutResult) -> Unit = ..., style: TextStyle 
+= ...): Unit
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:298:29 Unresolved reference 'MainScreenContent'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:301:67 Unresolved reference 'it'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:303:51 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:34:30 Unresolved reference 'Icons'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:37:30 Unresolved reference 'emptySpace'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:41:73 Unresolved reference 'FontStyle'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:50:29 Unresolved reference 'TextAlign'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:54:13 Unresolved reference 'LazyColumn'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:59:17 Unresolved reference 'items'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:59:42 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:61:21 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:63:37 Argument type mismatch: actual type is 'Dp', but 'CardElevation' was expected.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:65:47 Unresolved reference 'colors'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:69:34 Unresolved reference 'clickable'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:70:69 Unresolved reference 'MemoryKey'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:70:86 Unresolved reference 'id'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:75:51 Argument type mismatch: actual type is 'Alignment', but 'Alignment.Horizontal' was expected.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:78:40 Unresolved reference 'title'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:82:44 Unresolved reference 'TextOverflow'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:86:29 Unresolved reference 'HStack'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:87:33 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:88:51 Unresolved reference 'Icons'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:93:33 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:94:33 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:95:47 Unresolved reference 'favoriteCount'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:113:18 Unresolved reference 'background'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:114:27 None of the following candidates is applicable:
+fun verticalGradient(colors: List<Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode = ...): Brush
+fun verticalGradient(vararg colorStops: Pair<Float, Color>, startY: Float = ..., endY: Float = ..., tileMode: TileMode 
+= ...): Brush
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:120:62 Unresolved reference 'IntOffset'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:121:60 Unresolved reference 'IntOffset'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:126:13 None of the following candidates is applicable:
+fun Text(text: String, modifier: Modifier = ..., color: Color = ..., autoSize: TextAutoSize? = ..., fontSize: TextUnit 
+= ..., fontStyle: FontStyle? = ..., fontWeight: FontWeight? = ..., fontFamily: FontFamily? = ..., letterSpacing: 
+TextUnit = ..., textDecoration: TextDecoration? = ..., textAlign: TextAlign? = ..., lineHeight: TextUnit = ..., 
+overflow: TextOverflow = ..., softWrap: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., onTextLayout: 
+((TextLayoutResult) -> Unit)? = ..., style: TextStyle = ...): Unit
+fun Text(text: AnnotatedString, modifier: Modifier = ..., color: Color = ..., autoSize: TextAutoSize? = ..., fontSize: 
+TextUnit = ..., fontStyle: FontStyle? = ..., fontWeight: FontWeight? = ..., fontFamily: FontFamily? = ..., 
+letterSpacing: TextUnit = ..., textDecoration: TextDecoration? = ..., textAlign: TextAlign? = ..., lineHeight: 
+TextUnit = ..., overflow: TextOverflow = ..., softWrap: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., 
+inlineContent: Map<String, InlineTextContent> = ..., onTextLayout: (TextLayoutResult) -> Unit = ..., style: TextStyle 
+= ...): Unit
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:321:21 @Composable invocations can only happen from the context of a @Composable function
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing 
+org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 3s
+32 actionable tasks: 2 executed, 30 up-to-date

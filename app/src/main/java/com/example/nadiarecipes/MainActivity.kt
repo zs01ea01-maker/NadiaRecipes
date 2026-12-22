@@ -1,0 +1,1922 @@
+package com.example.nadiarecipes
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LightMode
+import com.example.nadiarecipes.ui.components.HairlineDivider
+import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
+import com.example.nadiarecipes.ui.components.LiquidGlassBottomBar
+import com.example.nadiarecipes.ui.components.LiquidGlassSurface
+import com.example.nadiarecipes.ui.components.LiquidNavItem
+import com.example.nadiarecipes.ui.components.VoiceWaveform
+import com.example.nadiarecipes.ui.theme.AppLanguage
+import com.example.nadiarecipes.ui.theme.LocalAppLanguage
+import com.example.nadiarecipes.ui.theme.LocalAppStrings
+import com.example.nadiarecipes.ui.theme.NadiaTheme
+import com.example.nadiarecipes.ui.theme.stringsFor
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.example.nadiarecipes.ui.components.GlassSettingsButton
+import com.example.nadiarecipes.ui.components.IridescentShimmerBackdrop
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.nadiarecipes.data.db.RecipeDatabase
+import com.example.nadiarecipes.data.model.Ingredient
+import com.example.nadiarecipes.data.model.Recipe
+import com.example.nadiarecipes.data.model.Step
+import com.example.nadiarecipes.data.repository.GeminiRepository
+import com.example.nadiarecipes.data.repository.RecipeRepository
+import com.example.nadiarecipes.ui.screens.GlassCard
+import com.example.nadiarecipes.ui.screens.LiquidGlassOrbs
+import com.example.nadiarecipes.ui.screens.MainScreenContent
+import com.example.nadiarecipes.ui.screens.RecipeCard
+import com.example.nadiarecipes.ui.screens.RecipeDetailScreen
+import com.example.nadiarecipes.ui.theme.NadiaRecipesTheme
+import android.media.MediaPlayer
+import android.net.Uri
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.nadiarecipes.data.DraftRecordingStore
+import com.example.nadiarecipes.util.AudioRecorderHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+private val EmeraldDark = Color(0xFF0E3B2E)
+private val EmeraldSecondary = Color(0xFF3D6B5D)
+private val EmeraldButton = Color(0xFF166A52)
+private val HeartRed = Color(0xFFE5484D)
+private val NeutralGray = Color(0xFF787878)
+private const val FAMILY_CODE = "NADIA-123"
+
+private val WARM_LOADING_MESSAGES = listOf(
+    "بنرتّبلك المقادير والخطوات يا ست الكل...",
+    "لحظة واحدة بنجهّزلك الوصفة على أصولها...",
+    "بنكتبلك كل حاجة بالترتيب عشان متتعبيش...",
+    "استني ثانية، بننظم وصفاتك الحلوة...",
+    "بنفرزلك المقادير خطوة بخطوة...",
+    "ثواني ووصفتك تكون جاهزة ومرتبة زي الفل...",
+    "بنحفظلك سر الأكلة الحلوة بالترتيب...",
+    "خليكي معايا ثواني، بنرتّبلك كل التفاصيل...",
+    "بنكتبلك الوصفة بخط واضح ومرتب...",
+    "لحظة بس، بنجهّزلك المقادير والطريقة في مكانها..."
+)
+
+private enum class AppTab(val label: String, val icon: ImageVector) {
+    HOME("الرئيسية", Icons.Filled.Home),
+    RECIPES("الوصفات", Icons.AutoMirrored.Filled.List),
+    ADD("إضافة", Icons.Filled.Add),
+    FAVORITES("المفضلة", Icons.Filled.Favorite),
+    MORE("المزيد", Icons.Filled.Menu)
+}
+
+class MainActivity : ComponentActivity() {
+    private var pendingIconDark: Boolean? = null
+
+    override fun onStop() {
+        super.onStop()
+        pendingIconDark?.let { dark ->
+            switchLauncherIcon(applicationContext, dark)
+            pendingIconDark = null
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val db = RecipeDatabase.getDatabase(applicationContext)
+        val repository = RecipeRepository.getInstance(db)
+        val geminiRepository = GeminiRepository.getInstance()
+        val recorder = AudioRecorderHelper(applicationContext)
+
+        val prefs = getSharedPreferences("nadia_prefs", Context.MODE_PRIVATE)
+        setContent {
+            var isDarkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", false)) }
+            var appLanguage by remember {
+                mutableStateOf(AppLanguage.fromCode(prefs.getString("language_code", "ar")))
+            }
+            val appStrings = remember(appLanguage) { stringsFor(appLanguage) }
+
+            NadiaRecipesTheme(darkTheme = isDarkTheme) {
+                CompositionLocalProvider(
+                    LocalAppLanguage provides appLanguage,
+                    LocalAppStrings provides appStrings,
+                    LocalLayoutDirection provides appLanguage.layoutDirection
+                ) {
+                    NadiaRecipesApp(
+                        repository = repository,
+                        geminiRepository = geminiRepository,
+                        recorder = recorder,
+                        isDarkTheme = isDarkTheme,
+                        onToggleDarkTheme = { dark ->
+                            isDarkTheme = dark
+                            prefs.edit().putBoolean("dark_theme", dark).apply()
+                            pendingIconDark = dark
+                            val msg = when (appLanguage) {
+                                AppLanguage.AR -> "تم تغيير المظهر — الأيقونة هتتحدّث لما تقفل التطبيق"
+                                AppLanguage.EN -> "Theme updated — icon updates when you close the app"
+                                AppLanguage.DE -> "Design geändert — Symbol aktualisiert sich beim Schließen"
+                                AppLanguage.RU -> "Тема обновлена — значок обновится при выходе"
+                            }
+                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                        },
+                        currentLanguage = appLanguage,
+                        onSelectLanguage = { lang ->
+                            appLanguage = lang
+                            prefs.edit().putString("language_code", lang.code).apply()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NadiaRecipesApp(
+    repository: RecipeRepository,
+    geminiRepository: GeminiRepository,
+    recorder: AudioRecorderHelper,
+    isDarkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit,
+    currentLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit
+) {
+    val s = LocalAppStrings.current
+    val c = NadiaTheme.colors
+    val scope = rememberCoroutineScope()
+    var showSplash by remember { mutableStateOf(true) }
+    var currentTab by remember { mutableStateOf(AppTab.HOME) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedRecipe by remember { mutableStateOf<Recipe?>(null) }
+
+    // Recording state held at app root so switching tabs never loses or freezes it
+    var isRecording by remember { mutableStateOf(false) }
+    var isPaused by remember { mutableStateOf(false) }
+
+    DisposableEffect(recorder) {
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        recorder.onAutoPaused = {
+            mainHandler.post { isPaused = true }
+        }
+        onDispose {
+            recorder.onAutoPaused = null
+        }
+    }
+    val rootContext = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var elapsedSeconds by remember { mutableStateOf(0) }
+    var lastAudioPath by remember { mutableStateOf<String?>(null) }
+    var pendingDraftDecision by remember { mutableStateOf(false) }
+    var showReturnDraftDialog by remember { mutableStateOf(false) }
+    var draftRefreshTick by remember { mutableStateOf(0) }
+    var autoStartNewPartTrigger by remember { mutableStateOf(0) }
+
+    // Finalize recording ONLY when the whole app leaves the foreground (ON_STOP)
+    DisposableEffect(lifecycleOwner, recorder) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    if (recorder.isCurrentlyRecording() || recorder.getIsPaused()) {
+                        recorder.stopRecording(object : AudioRecorderHelper.OnRecordingListener {
+                            override fun onRecordingStarted(audioFile: File) {}
+                            override fun onRecordingStopped(audioFile: File) {
+                                isRecording = false
+                                isPaused = false
+                                pendingDraftDecision = true
+                                draftRefreshTick += 1
+                            }
+                            override fun onError(message: String) {
+                                isRecording = false
+                                isPaused = false
+                                if (DraftRecordingStore.hasDraft(rootContext)) {
+                                    pendingDraftDecision = true
+                                    draftRefreshTick += 1
+                                }
+                            }
+                        })
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (pendingDraftDecision && DraftRecordingStore.hasDraft(rootContext)) {
+                        showReturnDraftDialog = true
+                    }
+                }
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    // Single stable warm message state (changes ONLY on explicit events — never flickers)
+    var currentLoadingMessage by remember { mutableStateOf(WARM_LOADING_MESSAGES.first()) }
+    fun pickNextLoadingMessage() {
+        val candidates = WARM_LOADING_MESSAGES.filter { it != currentLoadingMessage }
+        currentLoadingMessage = candidates.random()
+    }
+
+    LaunchedEffect(Unit) {
+        delay(900L)
+        showSplash = false
+    }
+
+    // Single reliable timer coroutine
+    LaunchedEffect(isRecording, isPaused) {
+        while (isRecording && !isPaused) {
+            delay(1000L)
+            elapsedSeconds += 1
+        }
+    }
+
+    val allRecipes by repository.getAllRecipes(FAMILY_CODE)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val favoriteRecipes by repository.getFavoriteRecipes(FAMILY_CODE)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val filteredRecipes = remember(allRecipes, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) allRecipes
+        else allRecipes.filter { r ->
+            r.title.contains(q, ignoreCase = true) ||
+                r.ingredients.any { it.name.contains(q, ignoreCase = true) }
+        }
+    }
+
+    BackHandler {
+        if (selectedRecipe != null) {
+            selectedRecipe = null
+        } else if (currentTab != AppTab.HOME) {
+            currentTab = AppTab.HOME
+        }
+    }
+
+    Crossfade(targetState = showSplash, label = "splash") { splash ->
+        if (splash) {
+            SplashScreen()
+        } else if (selectedRecipe != null) {
+            RecipeDetailScreen(
+                recipe = selectedRecipe!!,
+                onEdit = { updated ->
+                    selectedRecipe = updated
+                    scope.launch { repository.updateRecipe(updated) }
+                    Toast.makeText(rootContext, "تم حفظ التعديلات", Toast.LENGTH_SHORT).show()
+                },
+                onDelete = { toDelete ->
+                    scope.launch { repository.deleteRecipe(toDelete) }
+                    selectedRecipe = null
+                },
+                onFavoriteToggle = { fav ->
+                    val toggled = fav.copy(isFavorite = !fav.isFavorite)
+                    selectedRecipe = toggled
+                    scope.launch { repository.updateRecipe(toggled) }
+                    val msg = if (toggled.isFavorite) "تمت الإضافة للمفضلة ❤️" else "تمت الإزالة من المفضلة"
+                    Toast.makeText(rootContext, msg, Toast.LENGTH_SHORT).show()
+                },
+                onBack = { selectedRecipe = null },
+                allRecipes = allRecipes,
+                onOpenRecipe = { linked -> selectedRecipe = linked }
+            )
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (currentTab) {
+                    AppTab.HOME -> MainScreenContent(
+                        filteredRecipes = filteredRecipes,
+                        searchQuery = searchQuery,
+                        onSearchChanged = { searchQuery = it },
+                        onNavigateToAdd = { currentTab = AppTab.ADD },
+                        onRecipeClick = { selectedRecipe = it },
+                        navigateBackToHome = { currentTab = AppTab.HOME },
+                        onOpenSettings = { currentTab = AppTab.MORE }
+                    )
+
+                    AppTab.RECIPES -> RecipesListTab(
+                        title = s.allRecipesTitle,
+                        recipes = allRecipes,
+                        emptyText = s.emptyRecipes,
+                        onRecipeClick = { selectedRecipe = it },
+                        onOpenSettings = { currentTab = AppTab.MORE }
+                    )
+
+                    AppTab.ADD -> AddRecipeTab(
+                        geminiRepository = geminiRepository,
+                        recorder = recorder,
+                        isRecording = isRecording,
+                        isPaused = isPaused,
+                        elapsedSeconds = elapsedSeconds,
+                        lastAudioPath = lastAudioPath,
+                        currentLoadingMessage = currentLoadingMessage,
+                        draftRefreshTick = draftRefreshTick,
+                        autoStartNewPartTrigger = autoStartNewPartTrigger,
+                        onAutoStartConsumed = { autoStartNewPartTrigger = 0 },
+                        onDraftChanged = { draftRefreshTick += 1 },
+                        onPickNextMessage = { pickNextLoadingMessage() },
+                        onRecordingChange = { isRecording = it },
+                        onPausedChange = { isPaused = it },
+                        onResetTimer = { elapsedSeconds = 0 },
+                        onAudioPathChange = { lastAudioPath = it },
+                        onSaveRecipe = { recipe ->
+                            scope.launch {
+                                repository.insertRecipe(recipe)
+                                selectedRecipe = recipe
+                            }
+                        }
+                    )
+
+                    AppTab.FAVORITES -> MainScreenContent(
+                        filteredRecipes = filteredRecipes,
+                        searchQuery = searchQuery,
+                        onSearchChanged = { searchQuery = it },
+                        onNavigateToAdd = { currentTab = AppTab.ADD },
+                        onRecipeClick = { selectedRecipe = it },
+                        navigateBackToHome = { currentTab = AppTab.HOME },
+                        onOpenSettings = { currentTab = AppTab.MORE }
+                    )
+
+                    AppTab.MORE -> MoreTab(
+                        totalCount = allRecipes.size,
+                        isDarkTheme = isDarkTheme,
+                        onToggleDarkTheme = onToggleDarkTheme,
+                        currentLanguage = currentLanguage,
+                        onSelectLanguage = onSelectLanguage,
+                        onBack = { currentTab = AppTab.HOME }
+                    )
+                }
+
+                if ((isRecording || isPaused) && currentTab != AppTab.ADD) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(top = 10.dp)
+                            .clip(RoundedCornerShape(50))
+                            .clickable { currentTab = AppTab.ADD },
+                        color = Color.White.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(50),
+                        shadowElevation = 4.dp,
+                        border = BorderStroke(1.dp, HeartRed.copy(alpha = 0.35f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isPaused) EmeraldSecondary else HeartRed)
+                            )
+                            Text(
+                                String.format(Locale.getDefault(), "%d:%02d", elapsedSeconds / 60, elapsedSeconds % 60),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = EmeraldDark
+                            )
+                        }
+                    }
+                }
+
+                if (currentTab != AppTab.MORE) {
+                    val navItems = remember(s) {
+                        listOf(
+                            LiquidNavItem(AppTab.HOME.name, s.tabHome, AppTab.HOME.icon),
+                            LiquidNavItem(AppTab.RECIPES.name, s.tabRecipes, AppTab.RECIPES.icon)
+                        )
+                    }
+                    LiquidGlassBottomBar(
+                        items = navItems,
+                        selectedId = currentTab.name,
+                        isAddSelected = currentTab == AppTab.ADD,
+                        onItemSelected = { id ->
+                            currentTab = AppTab.entries.firstOrNull { it.name == id } ?: AppTab.HOME
+                        },
+                        onAddClick = { currentTab = AppTab.ADD },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+            }
+        }
+    }
+
+    if (showReturnDraftDialog) {
+        val totalSec = remember(draftRefreshTick) { DraftRecordingStore.totalSeconds(rootContext) }
+        val formattedTime = String.format(Locale.getDefault(), "%d:%02d", totalSec / 60, totalSec % 60)
+        AlertDialog(
+            onDismissRequest = {
+                pendingDraftDecision = false
+                showReturnDraftDialog = false
+                currentTab = AppTab.ADD
+            },
+            title = { Text("كمّل ولا نحفظ كده؟", fontWeight = FontWeight.Bold, color = EmeraldDark) },
+            text = { Text("سجّلت $formattedTime قبل ما تقفل البرنامج.", color = EmeraldSecondary) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDraftDecision = false
+                        showReturnDraftDialog = false
+                        currentTab = AppTab.ADD
+                        autoStartNewPartTrigger += 1
+                    }
+                ) {
+                    Text("كمّل تسجيل", color = EmeraldButton, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingDraftDecision = false
+                        showReturnDraftDialog = false
+                        currentTab = AppTab.ADD
+                        draftRefreshTick += 1
+                    }
+                ) {
+                    Text("احفظ كده", color = EmeraldDark, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SplashScreen() {
+    val c = NadiaTheme.colors
+    val s = LocalAppStrings.current
+    val scale = remember { Animatable(0.84f) }
+    val alpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        launch {
+            alpha.animateTo(1f, animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing))
+        }
+        scale.animateTo(1f, animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing))
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        // Full-screen sweeping iridescent prismatic shimmer (Nano Banana 3 style)
+        IridescentShimmerBackdrop()
+
+        Column(
+            modifier = Modifier
+                .scale(scale.value)
+                .alpha(alpha.value),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(116.dp)
+                    .clip(RoundedCornerShape(30.dp))
+            ) {
+                Image(
+                    painter = painterResource(
+                        id = if (c.isDark) R.drawable.splash_icon_dark else R.drawable.splash_icon_light
+                    ),
+                    contentDescription = s.appName,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Text(
+                text = s.appName,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = c.textPrimary,
+                letterSpacing = (-0.4).sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingGlassBottomBar(
+    currentTab: AppTab,
+    onTabSelected: (AppTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(32.dp),
+        color = Color.White.copy(alpha = 0.72f),
+        shadowElevation = 0.dp,
+        border = BorderStroke(
+            1.2.dp,
+            Brush.linearGradient(listOf(Color.White.copy(0.95f), Color.White.copy(0.35f)))
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppTab.entries.forEach { tab ->
+                val selected = tab == currentTab
+                val isAdd = tab == AppTab.ADD
+                if (isAdd) {
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(EmeraldButton)
+                            .clickable { onTabSelected(tab) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            tab.icon,
+                            contentDescription = tab.label,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (selected) EmeraldButton.copy(alpha = 0.14f) else Color.Transparent)
+                            .clickable { onTabSelected(tab) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            tab.icon,
+                            contentDescription = tab.label,
+                            tint = if (selected) EmeraldButton else EmeraldSecondary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = tab.label,
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) EmeraldButton else EmeraldSecondary,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecipesListTab(
+    title: String,
+    recipes: List<Recipe>,
+    emptyText: String,
+    onRecipeClick: (Recipe) -> Unit,
+    onOpenSettings: () -> Unit = {}
+) {
+    val c = NadiaTheme.colors
+    Box(modifier = Modifier.fillMaxSize()) {
+        LiquidGlassBackdrop(animated = true)
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 124.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = c.textPrimary
+                    )
+                    GlassSettingsButton(onClick = onOpenSettings)
+                }
+            }
+            if (recipes.isEmpty()) {
+                item {
+                    LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
+                        Text(
+                            text = emptyText,
+                            fontSize = 14.sp,
+                            color = c.textSecondary,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp)
+                        )
+                    }
+                }
+            } else {
+                items(recipes, key = { it.id }) { recipe ->
+                    RecipeCard(
+                        recipe = recipe,
+                        onClick = { onRecipeClick(recipe) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = NadiaTheme.colors
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) c.accentDeep else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) Color.White else c.textPrimary
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MoreTab(
+    totalCount: Int,
+    isDarkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit,
+    currentLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onBack: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val c = NadiaTheme.colors
+    val s = LocalAppStrings.current
+    var showLanguageSheet by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LiquidGlassBackdrop()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LiquidGlassSurface(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onBack),
+                    cornerRadius = 21.dp,
+                    strong = true
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = c.textPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = s.moreTitle,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.textPrimary
+                )
+            }
+
+            // Icon preview + recipe count glass card
+            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 18.dp, horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Image(
+                        painter = painterResource(
+                            id = if (isDarkTheme) R.drawable.splash_icon_dark else R.drawable.splash_icon_light
+                        ),
+                        contentDescription = s.appName,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(15.dp))
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(s.appName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.textPrimary)
+                        Text(
+                            "$totalCount ${s.recipesCountSuffix}",
+                            fontSize = 13.sp,
+                            color = c.textMuted
+                        )
+                    }
+                }
+            }
+
+            // Settings grouped glass panel (Appearance + Language)
+            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (isDarkTheme) Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                            contentDescription = null,
+                            tint = c.accentDeep,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.appearanceLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                            Text(
+                                text = "${if (isDarkTheme) s.darkMode else s.lightMode} • ${s.appIconAutoHint}",
+                                fontSize = 12.sp,
+                                color = c.textMuted
+                            )
+                        }
+                        Switch(
+                            checked = isDarkTheme,
+                            onCheckedChange = onToggleDarkTheme,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = c.accentDeep,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = c.divider
+                            )
+                        )
+                    }
+
+                    HairlineDivider(modifier = Modifier.padding(horizontal = 18.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showLanguageSheet = true }
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Language,
+                            contentDescription = null,
+                            tint = c.accentDeep,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.languageLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                            Text(currentLanguage.nativeName, fontSize = 13.sp, color = c.textMuted)
+                        }
+                    }
+                }
+            }
+
+            // Family code glass card
+            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(s.familyCodeLabel, fontSize = 12.sp, color = c.textMuted)
+                        Text(FAMILY_CODE, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.textPrimary)
+                    }
+                    IconButton(onClick = {
+                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cb.setPrimaryClip(ClipData.newPlainText("Family Code", FAMILY_CODE))
+                        Toast.makeText(context, "تم نسخ كود العيلة", Toast.LENGTH_SHORT).show()
+                    }) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = "Copy", tint = c.accentDeep)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Text(
+                text = "${s.versionPrefix} ${com.example.nadiarecipes.BuildConfig.VERSION_NAME}",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = c.textMuted,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+
+    if (showLanguageSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showLanguageSheet = false },
+            containerColor = c.surface,
+            contentColor = c.textPrimary
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = s.chooseLanguageTitle,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.textPrimary,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+                AppLanguage.entries.forEachIndexed { idx, lang ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                onSelectLanguage(lang)
+                                showLanguageSheet = false
+                            }
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = lang.nativeName,
+                            fontSize = 16.sp,
+                            fontWeight = if (lang == currentLanguage) FontWeight.Bold else FontWeight.Medium,
+                            color = c.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (lang == currentLanguage) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = c.accentDeep,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    if (idx < AppLanguage.entries.lastIndex) {
+                        HairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+private fun switchLauncherIcon(context: Context, useDark: Boolean) {
+    val pm = context.packageManager
+    val pkg = context.packageName
+    val lightAlias = ComponentName(pkg, "$pkg.MainActivityLight")
+    val darkAlias = ComponentName(pkg, "$pkg.MainActivityDark")
+    runCatching {
+        pm.setComponentEnabledSetting(
+            if (useDark) darkAlias else lightAlias,
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
+        )
+        pm.setComponentEnabledSetting(
+            if (useDark) lightAlias else darkAlias,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP
+        )
+    }
+}
+
+@Composable
+private fun AddRecipeTab(
+    geminiRepository: GeminiRepository,
+    recorder: AudioRecorderHelper,
+    isRecording: Boolean,
+    isPaused: Boolean,
+    elapsedSeconds: Int,
+    lastAudioPath: String?,
+    currentLoadingMessage: String,
+    draftRefreshTick: Int,
+    autoStartNewPartTrigger: Int,
+    onAutoStartConsumed: () -> Unit,
+    onDraftChanged: () -> Unit,
+    onPickNextMessage: () -> Unit,
+    onRecordingChange: (Boolean) -> Unit,
+    onPausedChange: (Boolean) -> Unit,
+    onResetTimer: () -> Unit,
+    onAudioPathChange: (String?) -> Unit,
+    onSaveRecipe: (Recipe) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var isVoiceMode by remember { mutableStateOf(true) }
+    var isAnalyzing by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var previewRecipe by remember { mutableStateOf<Recipe?>(null) }
+    var freeText by remember { mutableStateOf("") }
+    var showOverwriteDraftDialog by remember { mutableStateOf(false) }
+
+    val draftParts = remember(draftRefreshTick, isRecording, isPaused) {
+        DraftRecordingStore.parts(context).filter { it.exists() && it.length() > 0L }
+    }
+    val hasDraft = draftParts.isNotEmpty()
+    val draftTotalSeconds = remember(draftParts) {
+        DraftRecordingStore.totalSeconds(context)
+    }
+
+    // Sequential multi-part MediaPlayer for WhatsApp-style draft bar
+    var draftPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var isDraftPlaying by remember { mutableStateOf(false) }
+    var draftPlayPartIndex by remember { mutableStateOf(0) }
+    var draftPlayPosMs by remember { mutableStateOf(0L) }
+    val draftPartDurations = remember(draftParts) {
+        draftParts.map { DraftRecordingStore.fileDurationMs(it) }
+    }
+
+    fun stopDraftPlayback() {
+        try {
+            draftPlayer?.stop()
+            draftPlayer?.release()
+        } catch (_: Exception) {}
+        draftPlayer = null
+        isDraftPlaying = false
+        draftPlayPartIndex = 0
+        draftPlayPosMs = 0L
+    }
+
+    fun playDraftPart(index: Int) {
+        if (index !in draftParts.indices) {
+            stopDraftPlayback()
+            return
+        }
+        try {
+            draftPlayer?.stop()
+            draftPlayer?.release()
+        } catch (_: Exception) {}
+        draftPlayPartIndex = index
+        draftPlayer = MediaPlayer().apply {
+            try {
+                setDataSource(context, Uri.fromFile(draftParts[index]))
+                setOnPreparedListener {
+                    it.start()
+                    isDraftPlaying = true
+                }
+                setOnCompletionListener {
+                    if (index + 1 < draftParts.size) {
+                        playDraftPart(index + 1)
+                    } else {
+                        stopDraftPlayback()
+                    }
+                }
+                prepareAsync()
+            } catch (_: Exception) {
+                stopDraftPlayback()
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { stopDraftPlayback() }
+    }
+
+    LaunchedEffect(isDraftPlaying, draftPlayPartIndex) {
+        while (isDraftPlaying) {
+            val priorMs = draftPartDurations.take(draftPlayPartIndex).sum()
+            val curMs = try { draftPlayer?.currentPosition?.toLong() ?: 0L } catch (_: Exception) { 0L }
+            draftPlayPosMs = priorMs + curMs
+            delay(250L)
+        }
+    }
+
+    val listener = remember {
+        object : AudioRecorderHelper.OnRecordingListener {
+            override fun onRecordingStarted(audioFile: File) {
+                onAudioPathChange(audioFile.absolutePath)
+                onRecordingChange(true)
+                onPausedChange(false)
+                onResetTimer()
+                errorMessage = null
+            }
+
+            override fun onRecordingStopped(audioFile: File) {
+                onRecordingChange(false)
+                onPausedChange(false)
+                val allValidParts = DraftRecordingStore.parts(context)
+                    .filter { it.exists() && it.length() > 1024L }
+                val filesToAnalyze = if (allValidParts.isNotEmpty()) {
+                    allValidParts
+                } else if (audioFile.exists() && audioFile.length() > 1024L) {
+                    listOf(audioFile)
+                } else {
+                    emptyList()
+                }
+
+                if (filesToAnalyze.isNotEmpty()) {
+                    onPickNextMessage()
+                    isAnalyzing = true
+                    errorMessage = null
+                    scope.launch {
+                        when (val res = geminiRepository.processAudioPartsToRecipe(filesToAnalyze)) {
+                            is GeminiRepository.Result.Success -> {
+                                val permanentAudioPath = persistRecipeAudio(context, filesToAnalyze.last())
+                                val recipe = mapToRecipe(res.recipe, permanentAudioPath)
+                                val isValidRecipe = recipe.ingredients.isNotEmpty() || recipe.steps.isNotEmpty()
+                                if (!isValidRecipe) {
+                                    errorMessage = "لا توجد مقادير أو خطوات في التسجيل — جربي تسجيل تاني وتحكي المقادير أو الخطوات."
+                                    previewRecipe = null
+                                } else {
+                                    DraftRecordingStore.clearDraft(context)
+                                    onDraftChanged()
+                                    previewRecipe = recipe
+                                }
+                            }
+                            is GeminiRepository.Result.Error -> {
+                                // Keep draft safely so user can retry without losing their voice note
+                                onDraftChanged()
+                                errorMessage = res.message
+                            }
+                        }
+                        isAnalyzing = false
+                    }
+                } else {
+                    audioFile.delete()
+                    errorMessage = "التسجيل قصير جداً أو فشل الحفظ — حاول تاني."
+                }
+            }
+
+            override fun onError(message: String) {
+                onRecordingChange(false)
+                onPausedChange(false)
+                errorMessage = message
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            stopDraftPlayback()
+            recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+        } else {
+            errorMessage = "محتاجين إذن الميكروفون عشان نسجل صوت ماما"
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+.background(NadiaTheme.colors.background)
+    ) {
+        LiquidGlassBackdrop()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 110.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                "إضافة وصفة جديدة",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = NadiaTheme.colors.textPrimary
+            )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = NadiaTheme.colors.glassSurface,
+                border = BorderStroke(0.75.dp, NadiaTheme.colors.glassBorder)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ModePill(
+                        label = "بالصوت",
+                        selected = isVoiceMode,
+                        onClick = { isVoiceMode = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModePill(
+                        label = "بالكتابة الحرة",
+                        selected = !isVoiceMode,
+                        onClick = {
+                            if (isVoiceMode) onPickNextMessage()
+                            isVoiceMode = false
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            LaunchedEffect(autoStartNewPartTrigger) {
+                if (autoStartNewPartTrigger > 0) {
+                    onAutoStartConsumed()
+                    if (!isRecording) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) {
+                            stopDraftPlayback()
+                            recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+                        } else {
+                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                }
+            }
+
+            if (isVoiceMode) {
+                if (hasDraft && !isRecording && !isPaused) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        color = NadiaTheme.colors.glassSurfaceStrong,
+                        border = BorderStroke(0.75.dp, NadiaTheme.colors.accent.copy(alpha = 0.5f))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(
+                                        "مسودة تسجيل",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = NadiaTheme.colors.textPrimary
+                                    )
+                                    val displaySec = if (isDraftPlaying) (draftPlayPosMs / 1000L).toInt() else draftTotalSeconds
+                                    val timeStr = String.format(Locale.getDefault(), "%d:%02d", displaySec / 60, displaySec % 60)
+                                    val totalStr = String.format(Locale.getDefault(), "%d:%02d", draftTotalSeconds / 60, draftTotalSeconds % 60)
+                                    Text(
+                                        if (isDraftPlaying) "$timeStr / $totalStr" else totalStr,
+                                        fontSize = 13.sp,
+                                        color = NadiaTheme.colors.textSecondary
+                                    )
+                                    if (draftParts.size > 1) {
+                                        Text(
+                                            "${draftParts.size} مقاطع",
+                                            fontSize = 11.sp,
+                                            color = NadiaTheme.colors.textSecondary
+                                        )
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    IconButton(
+                                        onClick = {
+                                            if (isDraftPlaying) stopDraftPlayback()
+                                            else playDraftPart(0)
+                                        },
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(NadiaTheme.colors.accentSoft)
+                                    ) {
+                                        Icon(
+                                            if (isDraftPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                            contentDescription = "تشغيل",
+                                            tint = NadiaTheme.colors.accentDeep
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            stopDraftPlayback()
+                                            DraftRecordingStore.clearDraft(context)
+                                            onDraftChanged()
+                                        },
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(HeartRed.copy(alpha = 0.12f))
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Delete,
+                                            contentDescription = "حذف المسودة",
+                                            tint = HeartRed
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.RECORD_AUDIO
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) {
+                                            stopDraftPlayback()
+                                            recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+                                        } else {
+                                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("كمّل تسجيل", color = NadiaTheme.colors.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                Button(
+                                    enabled = !isAnalyzing,
+                                    onClick = {
+                                        stopDraftPlayback()
+                                        val filesToSend = DraftRecordingStore.parts(context).filter { it.exists() && it.length() > 0L }
+                                        if (filesToSend.isEmpty()) {
+                                            errorMessage = "مفيش تسجيل محفوظ للتحليل."
+                                            return@Button
+                                        }
+                                        onPickNextMessage()
+                                        isAnalyzing = true
+                                        errorMessage = null
+                                        scope.launch {
+                                            when (val res = geminiRepository.processAudioPartsToRecipe(filesToSend)) {
+                                                is GeminiRepository.Result.Success -> {
+                                                    val permanentAudioPath = persistRecipeAudio(context, filesToSend.last())
+                                                    val recipe = mapToRecipe(res.recipe, permanentAudioPath)
+                                                    val isValidRecipe = recipe.ingredients.isNotEmpty() || recipe.steps.isNotEmpty()
+                                                    if (!isValidRecipe) {
+                                                        errorMessage = "لا توجد مقادير أو خطوات في التسجيل — جربي تسجيل تاني وتحكي المقادير أو الخطوات."
+                                                        previewRecipe = null
+                                                    } else {
+                                                        DraftRecordingStore.clearDraft(context)
+                                                        onDraftChanged()
+                                                        previewRecipe = recipe
+                                                    }
+                                                }
+                                                is GeminiRepository.Result.Error -> {
+                                                    errorMessage = res.message
+                                                }
+                                            }
+                                            isAnalyzing = false
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NadiaTheme.colors.accentDeep)
+                                ) {
+                                    Text("تحليل الوصفة", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (showOverwriteDraftDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showOverwriteDraftDialog = false },
+                        title = { Text("عندك تسجيل محفوظ", fontWeight = FontWeight.Bold, color = NadiaTheme.colors.textPrimary) },
+                        text = { Text("تسجّل جديد وتلغي القديم؟", color = NadiaTheme.colors.textSecondary) },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showOverwriteDraftDialog = false
+                                    stopDraftPlayback()
+                                    DraftRecordingStore.clearDraft(context)
+                                    onDraftChanged()
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECORD_AUDIO
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (granted) {
+                                        recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+                                    } else {
+                                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                }
+                            ) {
+                                Text("سجّل جديد", color = HeartRed, fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showOverwriteDraftDialog = false }) {
+                                Text("إلغاء", color = NadiaTheme.colors.textPrimary)
+                            }
+                        }
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    color = NadiaTheme.colors.glassSurface,
+                    border = BorderStroke(0.75.dp, NadiaTheme.colors.glassBorder)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text(
+                            if (isRecording && !isPaused) "جاري التسجيل... اضغط إيقاف لما تخلص"
+                            else if (isPaused) "متوقف مؤقتاً — تحب تكمل التسجيل؟"
+                            else "اضغط وابدأ احكي الوصفة بطبيعتك",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NadiaTheme.colors.textPrimary,
+                            textAlign = TextAlign.Center
+                        )
+
+                        if (isRecording || isPaused) {
+                            Text(
+                                String.format(Locale.getDefault(), "%d:%02d", elapsedSeconds / 60, elapsedSeconds % 60),
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isPaused) NadiaTheme.colors.textSecondary else NadiaTheme.colors.recordingRed
+                            )
+                        }
+
+                        if (isPaused) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        val resumed = recorder.resumeRecording()
+                                        if (resumed) {
+                                            onPausedChange(false)
+                                        } else {
+                                            onRecordingChange(false)
+                                            onPausedChange(false)
+                                            onResetTimer()
+                                            errorMessage = "تعذر تكملة التسجيل — ابدأ تسجيل جديد."
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NadiaTheme.colors.accentDeep)
+                                ) {
+                                    Text("تكملة", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = {
+                                        onPausedChange(false)
+                                        recorder.stopRecording(listener)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = HeartRed)
+                                ) {
+                                    Text("إيقاف", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = {
+                                        recorder.cancelRecording()
+                                        onRecordingChange(false)
+                                        onPausedChange(false)
+                                        onResetTimer()
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeutralGray)
+                                ) {
+                                    Text("إلغاء", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        } else {
+                            val haptics = LocalHapticFeedback.current
+                            var amplitudes by remember { mutableStateOf(List(22) { 0.14f }) }
+
+                            LaunchedEffect(isRecording, isPaused) {
+                                if (isRecording && !isPaused) {
+                                    while (true) {
+                                        val norm = (recorder.getMaxAmplitude() / 18000f).coerceIn(0.10f, 1f)
+                                        amplitudes = amplitudes.drop(1) + norm
+                                        delay(65)
+                                    }
+                                } else {
+                                    amplitudes = List(22) { 0.12f }
+                                }
+                            }
+
+                            val pulseAnim = rememberInfiniteTransition(label = "micPulse")
+                            val pulseScale by pulseAnim.animateFloat(
+                                initialValue = 1f,
+                                targetValue = if (isRecording) 1.38f else 1.08f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(durationMillis = if (isRecording) 950 else 1800, easing = LinearEasing),
+                                    repeatMode = RepeatMode.Restart
+                                ),
+                                label = "pulseScale"
+                            )
+                            val pulseAlpha by pulseAnim.animateFloat(
+                                initialValue = if (isRecording) 0.42f else 0.14f,
+                                targetValue = 0f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(durationMillis = if (isRecording) 950 else 1800, easing = LinearEasing),
+                                    repeatMode = RepeatMode.Restart
+                                ),
+                                label = "pulseAlpha"
+                            )
+
+                            if (isRecording) {
+                                VoiceWaveform(
+                                    amplitudes = amplitudes,
+                                    color = NadiaTheme.colors.recordingRed,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp)
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier.size(124.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                // Concentric pulsing halo ring
+                                Box(
+                                    modifier = Modifier
+                                        .size(92.dp)
+                                        .scale(pulseScale)
+                                        .clip(CircleShape)
+                                        .background(
+                                            (if (isRecording) NadiaTheme.colors.recordingRed else NadiaTheme.colors.accent)
+                                                .copy(alpha = pulseAlpha)
+                                        )
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(92.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isRecording) NadiaTheme.colors.recordingRed
+                                            else NadiaTheme.colors.accentDeep
+                                        )
+                                        .clickable(enabled = !isAnalyzing) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            if (isRecording) {
+                                                recorder.stopRecording(listener)
+                                            } else {
+                                                val granted = ContextCompat.checkSelfPermission(
+                                                    context,
+                                                    Manifest.permission.RECORD_AUDIO
+                                                ) == PackageManager.PERMISSION_GRANTED
+                                                if (hasDraft) {
+                                                    showOverwriteDraftDialog = true
+                                                } else if (granted) {
+                                                    stopDraftPlayback()
+                                                    recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+                                                } else {
+                                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                                }
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
+                                        contentDescription = if (isRecording) "إيقاف" else "تسجيل",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(40.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    color = NadiaTheme.colors.glassSurface,
+                    border = BorderStroke(0.75.dp, NadiaTheme.colors.glassBorder)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            currentLoadingMessage,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NadiaTheme.colors.textPrimary
+                        )
+                        OutlinedTextField(
+                            value = freeText,
+                            onValueChange = { freeText = it },
+                            placeholder = {
+                                Text("مثال: هاتي كيلو دقيق وحطي ملح مع شوية مية دافية...")
+                            },
+                            minLines = 5,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = NadiaTheme.colors.textPrimary,
+                                unfocusedTextColor = NadiaTheme.colors.textPrimary,
+                                cursorColor = NadiaTheme.colors.accentDeep,
+                                focusedContainerColor = NadiaTheme.colors.surface,
+                                unfocusedContainerColor = NadiaTheme.colors.surface.copy(alpha = 0.85f),
+                                focusedBorderColor = NadiaTheme.colors.accentDeep,
+                                unfocusedBorderColor = NadiaTheme.colors.divider
+                            )
+                        )
+                        Button(
+                            onClick = {
+                                if (freeText.isBlank()) {
+                                    errorMessage = "اكتب الوصفة الأول."
+                                } else {
+                                    onPickNextMessage()
+                                    isAnalyzing = true
+                                    errorMessage = null
+                                    scope.launch {
+                                        val result = parseFreeTextWithGemini(freeText.trim())
+                                        result.onSuccess { r ->
+                                            val isValidRecipe = r.ingredients.isNotEmpty() || r.steps.isNotEmpty()
+                                            if (!isValidRecipe) {
+                                                errorMessage = "لا توجد مقادير أو خطوات واضحة في الوصفة — جربي تاني."
+                                                previewRecipe = null
+                                            } else {
+                                                previewRecipe = r
+                                            }
+                                        }.onFailure { err ->
+                                            errorMessage = err.message ?: "فشل تحويل الوصفة."
+                                        }
+                                        isAnalyzing = false
+                                    }
+                                }
+                            },
+                            enabled = !isAnalyzing,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NadiaTheme.colors.accentDeep)
+                        ) {
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("رتّب الوصفة تلقائياً", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            if (isAnalyzing) {
+                LiquidGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 24.dp,
+                    strong = true
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            color = NadiaTheme.colors.accentDeep,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = currentLoadingMessage,
+                            color = NadiaTheme.colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            if (!errorMessage.isNullOrBlank()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFFFFEBEE).copy(alpha = 0.9f),
+                    border = BorderStroke(1.dp, HeartRed.copy(alpha = 0.4f))
+                ) {
+                    Text(
+                        errorMessage!!,
+                        color = Color(0xFFB71C1C),
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+
+            previewRecipe?.let { draft ->
+                var editableTitle by remember(draft.id, draft.title) { mutableStateOf(draft.title) }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = NadiaTheme.colors.glassSurfaceStrong,
+                    border = BorderStroke(0.75.dp, NadiaTheme.colors.glassBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "اسم الأكلة (مستخرج من كلامك — عدّليه لو تحبي)",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NadiaTheme.colors.textPrimary
+                        )
+                        OutlinedTextField(
+                            value = editableTitle,
+                            onValueChange = { editableTitle = it },
+                            textStyle = LocalTextStyle.current.copy(
+                                color = NadiaTheme.colors.textPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = NadiaTheme.colors.textPrimary,
+                                unfocusedTextColor = NadiaTheme.colors.textPrimary,
+                                cursorColor = NadiaTheme.colors.accentDeep,
+                                focusedContainerColor = NadiaTheme.colors.surface,
+                                unfocusedContainerColor = NadiaTheme.colors.surface.copy(alpha = 0.85f),
+                                focusedBorderColor = NadiaTheme.colors.accentDeep,
+                                unfocusedBorderColor = NadiaTheme.colors.divider
+                            )
+                        )
+                        Text(
+                            "المكونات: ${draft.ingredients.size} صنف • الخطوات: ${draft.steps.size} خطوة",
+                            fontSize = 13.sp,
+                            color = NadiaTheme.colors.textSecondary,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (draft.ingredients.isNotEmpty()) {
+                            Text(
+                                draft.ingredients.joinToString(" • ") { it.name },
+                                fontSize = 13.sp,
+                                color = NadiaTheme.colors.textPrimary
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val finalRecipe = draft.copy(
+                                    title = editableTitle.trim().ifBlank { draft.title },
+                                    audioFilePath = draft.audioFilePath ?: lastAudioPath
+                                )
+                                previewRecipe = null
+                                freeText = ""
+                                onPickNextMessage()
+                                onSaveRecipe(finalRecipe)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NadiaTheme.colors.accentDeep)
+                        ) {
+                            Text("حفظ وفتح الوصفة", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun mapToRecipe(map: Map<String, Any>, audioPath: String?): Recipe {
+    val title = (map["title"] as? String)?.takeIf { it.isNotBlank() } ?: "وصفة جديدة"
+    val transcript = (map["transcript"] as? String) ?: ""
+    val notes = (map["notes"] as? String) ?: ""
+    val rawIngs = map["ingredients"] as? List<*> ?: emptyList<Any>()
+    val ingredients = rawIngs.mapNotNull { item ->
+        when (item) {
+            is Ingredient -> item
+            is Map<*, *> -> Ingredient(
+                name = (item["name"] as? String)?.ifBlank { "مكون" } ?: return@mapNotNull null,
+                amount = (item["amount"] ?: item["quantity"])?.toString()?.ifBlank { "غير محدد" } ?: "غير محدد",
+                unit = item["unit"]?.toString()?.ifBlank { "غير محدد" } ?: "غير محدد",
+                grams = (item["grams"] as? Number)?.toInt()
+            )
+            is String -> Ingredient(name = item, amount = "غير محدد", unit = "غير محدد")
+            else -> null
+        }
+    }
+    val rawSteps = map["steps"] as? List<*> ?: emptyList<Any>()
+    val steps = rawSteps.mapIndexedNotNull { idx, item ->
+        when (item) {
+            is Step -> item
+            is String -> Step(order = idx + 1, description = item)
+            is Map<*, *> -> Step(
+                order = (item["order"] as? Number)?.toInt() ?: (idx + 1),
+                description = item["description"]?.toString() ?: return@mapIndexedNotNull null
+            )
+            else -> null
+        }
+    }
+    return Recipe(
+        id = UUID.randomUUID().toString(),
+        title = title,
+        ingredients = ingredients,
+        steps = steps,
+        transcript = transcript,
+        notes = notes,
+        audioFilePath = audioPath,
+        familyCode = FAMILY_CODE
+    )
+}
+
+
+private fun persistRecipeAudio(context: Context, sourceFile: File): String? {
+    if (!sourceFile.exists() || sourceFile.length() <= 0L) return null
+    return try {
+        val permDir = File(context.filesDir, "saved_recipes_audio").apply { mkdirs() }
+        val destFile = File(permDir, "recipe_${System.currentTimeMillis()}.m4a")
+        sourceFile.copyTo(destFile, overwrite = true)
+        destFile.absolutePath
+    } catch (_: Exception) {
+        sourceFile.absolutePath
+    }
+}
+
+private suspend fun parseFreeTextWithGemini(rawText: String): kotlin.Result<Recipe> =
+    withContext(Dispatchers.IO) {
+        try {
+            val apiKey = BuildConfig.GEMINI_API_KEY
+            if (apiKey.isBlank()) {
+                return@withContext kotlin.Result.failure(Exception("Missing Gemini API key"))
+            }
+            val prompt = "Extract Egyptian recipe as strict JSON only (no markdown, no code blocks, no extra text): {\"title\":\"\",\"ingredients\":[{\"name\":\"\",\"amount\":\"\",\"unit\":\"\",\"grams\":null}],\"steps\":[\"\"],\"transcript\":\"\",\"notes\":\"\"}. Extract EXACTLY: the dish title mentioned, split ALL mixed sentences into separate ingredients AND steps, break steps into small atomic actions, capture all cooking tips/timings/heat levels/serving notes in notes. Use 'غير محدد' ONLY when quantity truly not mentioned. Text:\n$rawText"
+            val bodyJson = JSONObject()
+                .put(
+                    "contents",
+                    JSONArray().put(
+                        JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                    )
+                )
+                .put(
+                    "generationConfig",
+                    JSONObject()
+                        .put("responseMimeType", "application/json")
+                        .put("temperature", 0.2)
+                )
+            val client = OkHttpClient.Builder()
+                .connectTimeout(60, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
+                .build()
+
+            val models = listOf("gemini-3.5-flash-lite", "gemini-3.5-flash")
+            var lastError = "السيرفر عليه ضغط لحظي، جرّب تاني بعد ثواني."
+            for (model in models) {
+                val req = Request.Builder()
+                    .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
+                    .post(bodyJson.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                val resp = client.newCall(req).execute()
+                val respStr = resp.body?.string() ?: ""
+                if (resp.isSuccessful) {
+                    var textOut = JSONObject(respStr)
+                        .getJSONArray("candidates").getJSONObject(0)
+                        .getJSONObject("content").getJSONArray("parts")
+                        .getJSONObject(0).getString("text").trim()
+                    textOut = textOut.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+                    val parsed = JSONObject(textOut)
+                    val ingsArr = parsed.optJSONArray("ingredients") ?: JSONArray()
+                    val ingredients = (0 until ingsArr.length()).map { i ->
+                        val obj = ingsArr.getJSONObject(i)
+                        Ingredient(
+                            name = obj.optString("name", "مكون"),
+                            amount = obj.optString("amount", "غير محدد").ifBlank { "غير محدد" },
+                            unit = obj.optString("unit", "غير محدد").ifBlank { "غير محدد" },
+                            grams = if (obj.isNull("grams")) null else obj.optInt("grams")
+                        )
+                    }
+                    val stepsArr = parsed.optJSONArray("steps") ?: JSONArray()
+                    val steps = (0 until stepsArr.length()).map { i ->
+                        Step(order = i + 1, description = stepsArr.optString(i, ""))
+                    }.filter { it.description.isNotBlank() }
+                    return@withContext kotlin.Result.success(
+                        Recipe(
+                            id = UUID.randomUUID().toString(),
+                            title = parsed.optString("title", "وصفة جديدة").ifBlank { "وصفة جديدة" },
+                            ingredients = ingredients,
+                            steps = steps,
+                            transcript = parsed.optString("transcript", rawText),
+                            notes = parsed.optString("notes", ""),
+                            audioFilePath = null,
+                            familyCode = FAMILY_CODE
+                        )
+                    )
+                } else {
+                    val lower = respStr.lowercase()
+                    if (resp.code == 503 || lower.contains("high demand") || lower.contains("overloaded")) {
+                        lastError = "السيرفر عليه ضغط لحظي، جرّب تاني بعد ثواني."
+                        continue
+                    } else {
+                        return@withContext kotlin.Result.failure(Exception("فشل الترتيب (HTTP ${resp.code})"))
+                    }
+                }
+            }
+            kotlin.Result.failure(Exception(lastError))
+        } catch (e: Exception) {
+            kotlin.Result.failure(Exception("فشل الترتيب: ${e.message}"))
+        }
+    }

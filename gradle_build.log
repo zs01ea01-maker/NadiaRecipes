@@ -1,0 +1,150 @@
+﻿
+> Configure project :app
+WARNING: The option setting 'android.disallowKotlinSourceSets=false' is experimental.
+The current default is 'true'.
+Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradle.properties file to suppress this warning.
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:generateDebugRFile UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:generateDebugGlobalSynthetics UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :app:mergeLibDexDebug UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeDebugNativeLibs UP-TO-DATE
+> Task :app:stripDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :app:kspDebugKotlin
+
+> Task :app:compileDebugKotlin FAILED
+.\gradlew.bat : e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes
+/MainActivity.kt:22:40 Unresolved reference 'fixed'.
+At line:1 char:641
++ ... diaRecipes; .\gradlew.bat assembleDebug --no-configuration-cache 2>&1 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (e: file:///C:/U...erence 'fixed'.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:50:35 Unresolved reference 'modalBottomSheetLayout'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:51:35 Unresolved reference 'ModalSheetValue'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:52:35 Unresolved reference 'ModalSheetPeek'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:100:42 Property delegate must have a 'getValue(Nothing?, KMutableProperty0<*>)' method. None of the following 
+functions is applicable:
+fun FloatState.getValue(thisObj: Any?, property: KProperty<*>): Float
+fun DoubleState.getValue(thisObj: Any?, property: KProperty<*>): Double
+fun IntState.getValue(thisObj: Any?, property: KProperty<*>): Int
+fun LongState.getValue(thisObj: Any?, property: KProperty<*>): Long
+fun <T> State<T>.getValue(thisObj: Any?, property: KProperty<*>): T
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:100:42 Property delegate must have a 'setValue(Nothing?, KMutableProperty0<*>, ERROR CLASS: Ambiguity: getValue, 
+[androidx/compose/runtime/getValue, androidx/compose/runtime/getValue, androidx/compose/runtime/getValue, 
+androidx/compose/runtime/getValue, androidx/compose/runtime/getValue])' method. None of the following functions is 
+applicable:
+fun MutableFloatState.setValue(thisObj: Any?, property: KProperty<*>, value: Float): Unit
+fun MutableDoubleState.setValue(thisObj: Any?, property: KProperty<*>, value: Double): Unit
+fun MutableIntState.setValue(thisObj: Any?, property: KProperty<*>, value: Int): Unit
+fun MutableLongState.setValue(thisObj: Any?, property: KProperty<*>, value: Long): Unit
+fun <T> MutableState<T>.setValue(thisObj: Any?, property: KProperty<*>, value: T): Unit
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:100:45 This material API is experimental and is likely to change or to be removed in the future.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:100:75 Unresolved reference 'ModalSheetValue'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:177:77 Unresolved reference 'Home'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:184:77 Unresolved reference 'List'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:191:77 Unresolved reference 'Add'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:198:77 Unresolved reference 'Star'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:205:77 Unresolved reference 'Notifications'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:210:58 Unresolved reference 'showModalBottomSheet'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:279:29 Unresolved reference 'modalBottomSheetLayout'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:281:45 Unresolved reference 'ModalSheetPeek'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:283:33 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:310:74 Unresolved reference 'hideModalBottomSheet'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:12:53 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:47:36 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:81:34 Unresolved reference 'BorderStroke'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Main
+ScreenContent.kt:111:57 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:26:53 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:172:14 Unresolved reference 'blur'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:186:14 Unresolved reference 'blur'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:200:14 Unresolved reference 'blur'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:207:78 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:210:59 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:210:98 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:213:36 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:216:36 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:276:70 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:276:112 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:338:48 Unresolved reference 'AutoMirroredFilled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/ui/screens/Reci
+peDetailScreen.kt:402:67 Unresolved reference 'White'.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing 
+org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 4s
+32 actionable tasks: 2 executed, 30 up-to-date

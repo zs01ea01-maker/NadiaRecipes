@@ -1,0 +1,858 @@
+package com.example.nadiarecipes.ui.screens
+
+import android.media.MediaPlayer
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.nadiarecipes.data.model.Ingredient
+import com.example.nadiarecipes.data.model.Step
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.nadiarecipes.data.model.Recipe
+import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
+import com.example.nadiarecipes.ui.components.LiquidGlassSurface
+import com.example.nadiarecipes.ui.theme.NadiaTheme
+import kotlinx.coroutines.delay
+import java.io.File
+import java.util.Locale
+
+private val EmeraldDark: Color @Composable get() = NadiaTheme.colors.textPrimary
+private val EmeraldSecondary: Color @Composable get() = NadiaTheme.colors.textSecondary
+private val EmeraldMuted: Color @Composable get() = NadiaTheme.colors.textMuted
+private val EmeraldButton: Color @Composable get() = NadiaTheme.colors.accentDeep
+private val HeartRed: Color @Composable get() = NadiaTheme.colors.heartRed
+
+private val ARABIC_DIACRITICS_REGEX = Regex("[\\u064B-\\u065F\\u0670]")
+private val WHITESPACE_REGEX = Regex("\\s+")
+
+private fun normalizeArabic(text: String): String {
+    val cleaned = text
+        .trim()
+        .replace(ARABIC_DIACRITICS_REGEX, "")
+        .replace('ة', 'ه')
+        .replace('ى', 'ي')
+        .replace('أ', 'ا')
+        .replace('إ', 'ا')
+        .replace('آ', 'ا')
+        .replace(WHITESPACE_REGEX, " ")
+    return if (cleaned.startsWith("ال") && cleaned.length > 2) {
+        cleaned.removePrefix("ال")
+    } else {
+        cleaned
+    }
+}
+
+private fun isWordBoundaryChar(ch: Char): Boolean {
+    return ch.isWhitespace() || (!ch.isLetterOrDigit() && ch != '\u0640')
+}
+
+private fun buildLinkedStepText(
+    stepText: String,
+    ingredientToRecipe: Map<String, Recipe>,
+    accentColor: Color,
+    mutedColor: Color,
+    isChecked: Boolean,
+    onOpenRecipe: (Recipe) -> Unit
+): AnnotatedString {
+    if (ingredientToRecipe.isEmpty() || stepText.isBlank()) {
+        return AnnotatedString(stepText)
+    }
+
+    val sortedEntries = ingredientToRecipe.entries
+        .filter { it.key.isNotBlank() }
+        .sortedByDescending { it.key.length }
+
+    // Find all whole-word matches (checking both with and without leading "ال")
+    data class MatchSpan(val start: Int, val end: Int, val recipe: Recipe)
+    val candidates = mutableListOf<MatchSpan>()
+
+    val wordsPattern = Regex("\\S+")
+    val tokens = wordsPattern.findAll(stepText).toList()
+
+    for (entry in sortedEntries) {
+        val targetNorm = entry.key
+        val targetWordCount = targetNorm.split(" ").size
+        for (i in 0..(tokens.size - targetWordCount)) {
+            val startIdx = tokens[i].range.first
+            val endIdx = tokens[i + targetWordCount - 1].range.last + 1
+            val rawSlice = stepText.substring(startIdx, endIdx)
+            val trimmedSlice = rawSlice.trim { isWordBoundaryChar(it) }
+            if (trimmedSlice.isEmpty()) continue
+            val trimStartOffset = rawSlice.indexOf(trimmedSlice)
+            val actualStart = startIdx + trimStartOffset
+            val actualEnd = actualStart + trimmedSlice.length
+
+            if (normalizeArabic(trimmedSlice) == targetNorm) {
+                val leftOk = actualStart == 0 || isWordBoundaryChar(stepText[actualStart - 1])
+                val rightOk = actualEnd >= stepText.length || isWordBoundaryChar(stepText[actualEnd])
+                if (leftOk && rightOk) {
+                    candidates.add(MatchSpan(actualStart, actualEnd, entry.value))
+                }
+            }
+        }
+    }
+
+    if (candidates.isEmpty()) {
+        return AnnotatedString(stepText)
+    }
+
+    // Deduplicate overlapping spans (prefer earlier, then longer)
+    val sortedSpans = candidates.sortedWith(compareBy<MatchSpan> { it.start }.thenByDescending { it.end - it.start })
+    val accepted = mutableListOf<MatchSpan>()
+    var lastEnd = -1
+    for (span in sortedSpans) {
+        if (span.start >= lastEnd) {
+            accepted.add(span)
+            lastEnd = span.end
+        }
+    }
+
+    val linkColor = if (isChecked) mutedColor else accentColor
+    return buildAnnotatedString {
+        append(stepText)
+        for (span in accepted) {
+            addLink(
+                LinkAnnotation.Clickable(
+                    tag = span.recipe.id,
+                    styles = TextLinkStyles(
+                        style = SpanStyle(
+                            color = linkColor,
+                            textDecoration = if (isChecked) TextDecoration.LineThrough else TextDecoration.None
+                        )
+                    ),
+                    linkInteractionListener = { onOpenRecipe(span.recipe) }
+                ),
+                start = span.start,
+                end = span.end
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailGlassCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    LiquidGlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = 24.dp
+    ) {
+        Column(modifier = Modifier.padding(18.dp), content = content)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RecipeDetailScreen(
+    recipe: Recipe,
+    onEdit: (Recipe) -> Unit,
+    onDelete: (Recipe) -> Unit,
+    onFavoriteToggle: (Recipe) -> Unit,
+    onBack: () -> Unit,
+    allRecipes: List<Recipe> = emptyList(),
+    onOpenRecipe: (Recipe) -> Unit = {}
+) {
+    val context = LocalContext.current
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var transcriptExpanded by remember { mutableStateOf(false) }
+    val checkedSteps = remember(recipe.id) { mutableStateMapOf<Int, Boolean>() }
+
+    // Map normalized ingredient names of THIS recipe to matching saved recipes (excluding current)
+    val ingredientToRecipe = remember(recipe.id, recipe.ingredients, allRecipes) {
+        val recipesByNormTitle = allRecipes
+            .filter { it.id != recipe.id }
+            .associateBy { normalizeArabic(it.title) }
+        val result = mutableMapOf<String, Recipe>()
+        for (ing in recipe.ingredients) {
+            val normIng = normalizeArabic(ing.name)
+            if (normIng.isNotBlank()) {
+                val matched = recipesByNormTitle[normIng]
+                if (matched != null) {
+                    result[normIng] = matched
+                }
+            }
+        }
+        result
+    }
+
+    var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var currentPosition by remember { mutableIntStateOf(0) }
+    var duration by remember { mutableIntStateOf(0) }
+    var isPrepared by remember { mutableStateOf(false) }
+
+    val audioFileExists = recipe.audioFilePath?.let { File(it).exists() } ?: false
+
+    DisposableEffect(Unit) {
+        onDispose {
+            try {
+                mediaPlayer?.stop()
+                mediaPlayer?.release()
+            } catch (_: Exception) {}
+            mediaPlayer = null
+        }
+    }
+
+    LaunchedEffect(recipe.audioFilePath) {
+        if (audioFileExists) {
+            try {
+                mediaPlayer?.stop()
+                mediaPlayer?.release()
+            } catch (_: Exception) {}
+            isPrepared = false
+            isPlaying = false
+            currentPosition = 0
+            mediaPlayer = MediaPlayer().apply {
+                try {
+                    setDataSource(context, Uri.fromFile(File(recipe.audioFilePath!!)))
+                    setOnPreparedListener {
+                        duration = it.duration
+                        isPrepared = true
+                    }
+                    setOnCompletionListener {
+                        isPlaying = false
+                        currentPosition = 0
+                    }
+                    prepareAsync()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(isPlaying, mediaPlayer, isPrepared) {
+        while (isPlaying && isPrepared) {
+            val mp = mediaPlayer ?: break
+            try {
+                if (mp.isPlaying) {
+                    currentPosition = mp.currentPosition
+                }
+            } catch (_: Exception) {
+                break
+            }
+            delay(300)
+        }
+    }
+
+    fun formatTime(millis: Int): String {
+        val totalSeconds = millis / 1000
+        return String.format(Locale.getDefault(), "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+
+    fun togglePlayPause() {
+        val mp = mediaPlayer ?: return
+        if (!isPrepared) return
+        if (isPlaying) {
+            mp.pause()
+            isPlaying = false
+        } else {
+            mp.start()
+            isPlaying = true
+        }
+    }
+
+    fun seekTo(fraction: Float) {
+        val mp = mediaPlayer ?: return
+        if (!isPrepared || duration <= 0) return
+        val target = (fraction * duration).toInt()
+        mp.seekTo(target)
+        currentPosition = target
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LiquidGlassBackdrop(animated = true, intensity = 0.9f)
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            recipe.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.Bold,
+                            color = EmeraldDark
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "رجوع",
+                                tint = EmeraldDark
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { onFavoriteToggle(recipe) }) {
+                            Icon(
+                                if (recipe.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                contentDescription = "المفضلة",
+                                tint = if (recipe.isFavorite) HeartRed else EmeraldDark
+                            )
+                        }
+                        IconButton(onClick = { showEditDialog = true }) {
+                            Icon(Icons.Filled.Edit, contentDescription = "تعديل", tint = EmeraldDark)
+                        }
+                        IconButton(onClick = { showDeleteConfirm = true }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "حذف", tint = EmeraldDark)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = NadiaTheme.colors.glassSurface.copy(alpha = 0.72f))
+                )
+            }
+        ) { innerPadding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 40.dp)
+            ) {
+                if (audioFileExists) {
+                    item {
+                        DetailGlassCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .background(EmeraldButton.copy(alpha = 0.14f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    IconButton(onClick = ::togglePlayPause) {
+                                        Icon(
+                                            if (isPlaying) Icons.Filled.PauseCircle else Icons.Filled.PlayCircle,
+                                            contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
+                                            tint = EmeraldButton,
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "التسجيل الصوتي الأصلي 🎙️",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = EmeraldDark
+                                    )
+                                    Text(
+                                        "اضغطي للاستماع لوصفة ماما للطبخة",
+                                        fontSize = 12.sp,
+                                        color = EmeraldSecondary
+                                    )
+                                }
+                            }
+                            if (isPrepared && duration > 0) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(formatTime(currentPosition), fontSize = 11.sp, color = EmeraldSecondary)
+                                    Text(formatTime(duration), fontSize = 11.sp, color = EmeraldSecondary)
+                                }
+                                Slider(
+                                    value = (currentPosition.toFloat() / duration).coerceIn(0f, 1f),
+                                    onValueChange = ::seekTo,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = EmeraldButton,
+                                        activeTrackColor = EmeraldButton,
+                                        inactiveTrackColor = EmeraldButton.copy(alpha = 0.25f)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Ingredients — READ-ONLY (no checkbox, no tap, no strike-through)
+                item {
+                    DetailGlassCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .background(EmeraldButton.copy(alpha = 0.14f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.RestaurantMenu,
+                                    contentDescription = null,
+                                    tint = EmeraldButton,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                "المكونات",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = EmeraldDark
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        if (recipe.ingredients.isEmpty()) {
+                            Text("لا توجد مكونات مسجلة بعد.", color = EmeraldSecondary, fontSize = 14.sp)
+                        } else {
+                            recipe.ingredients.forEach { ingredient ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        ingredient.name,
+                                        modifier = Modifier.weight(1f),
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = EmeraldDark
+                                    )
+                                    val qtyText = if (ingredient.amount != "غير محدد" || ingredient.unit != "غير محدد") {
+                                        "${ingredient.amount} ${ingredient.unit}${ingredient.grams?.let { " (${it}جم)" } ?: ""}".trim()
+                                    } else {
+                                        "حسب الرغبة"
+                                    }
+                                    Text(
+                                        qtyText,
+                                        fontSize = 13.sp,
+                                        color = EmeraldButton,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontStyle = if (qtyText == "حسب الرغبة") FontStyle.Italic else FontStyle.Normal
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Steps — interactive checkbox + strike-through + tappable ingredient links
+                item {
+                    DetailGlassCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .background(EmeraldButton.copy(alpha = 0.14f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.FormatListNumbered,
+                                    contentDescription = null,
+                                    tint = EmeraldButton,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                "الخطوات",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = EmeraldDark
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        if (recipe.steps.isEmpty()) {
+                            Text("لا توجد خطوات مسجلة بعد.", color = EmeraldSecondary, fontSize = 14.sp)
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                recipe.steps.forEachIndexed { index, step ->
+                                    val isChecked = checkedSteps[index] == true
+                                    val linkAccentColor = EmeraldButton
+                                    val linkMutedColor = EmeraldMuted
+                                    val linkedText = remember(step.description, ingredientToRecipe, isChecked, linkAccentColor, linkMutedColor) {
+                                        buildLinkedStepText(
+                                            stepText = step.description,
+                                            ingredientToRecipe = ingredientToRecipe,
+                                            accentColor = linkAccentColor,
+                                            mutedColor = linkMutedColor,
+                                            isChecked = isChecked,
+                                            onOpenRecipe = onOpenRecipe
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                checkedSteps[index] = !isChecked
+                                            }
+                                            .padding(vertical = 6.dp, horizontal = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isChecked) EmeraldButton else NadiaTheme.colors.surface.copy(alpha = 0.5f))
+                                                .border(
+                                                    width = 1.8.dp,
+                                                    color = if (isChecked) EmeraldButton else EmeraldSecondary.copy(alpha = 0.5f),
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (isChecked) {
+                                                Icon(
+                                                    Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = linkedText,
+                                            fontSize = 15.sp,
+                                            color = if (isChecked) EmeraldMuted else EmeraldDark,
+                                            lineHeight = 23.sp,
+                                            modifier = Modifier.weight(1f),
+                                            textDecoration = if (isChecked) TextDecoration.LineThrough else TextDecoration.None
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (recipe.notes.isNotBlank()) {
+                    item {
+                        DetailGlassCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = EmeraldButton)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("ملاحظات ماما", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(recipe.notes, fontSize = 14.sp, color = EmeraldSecondary, lineHeight = 22.sp)
+                        }
+                    }
+                }
+
+                if (recipe.transcript.isNotBlank()) {
+                    item {
+                        DetailGlassCard(
+                            modifier = Modifier.clickable { transcriptExpanded = !transcriptExpanded }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Description, contentDescription = null, tint = EmeraldButton)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("النص الأصلي", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
+                                }
+                                Icon(
+                                    if (transcriptExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                    contentDescription = null,
+                                    tint = EmeraldDark
+                                )
+                            }
+                            AnimatedVisibility(visible = transcriptExpanded) {
+                                Text(
+                                    recipe.transcript,
+                                    fontSize = 14.sp,
+                                    color = EmeraldSecondary,
+                                    lineHeight = 22.sp,
+                                    modifier = Modifier.padding(top = 10.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("حذف الوصفة؟", fontWeight = FontWeight.Bold, color = EmeraldDark) },
+            text = { Text("متأكد إنك عايز تحذف \"${recipe.title}\" نهائياً؟", color = EmeraldSecondary) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        recipe.audioFilePath?.let { path ->
+                            val f = File(path)
+                            if (f.exists()) f.delete()
+                        }
+                        onDelete(recipe)
+                        onBack()
+                    }
+                ) {
+                    Text("حذف", color = HeartRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("إلغاء", color = EmeraldDark)
+                }
+            }
+        )
+    }
+
+    if (showEditDialog) {
+        var editedTitle by remember(recipe.id, showEditDialog) { mutableStateOf(recipe.title) }
+        var editedNotes by remember(recipe.id, showEditDialog) { mutableStateOf(recipe.notes) }
+        val editedIngredients = remember(recipe.id, showEditDialog) {
+            mutableStateListOf<Ingredient>().apply { addAll(recipe.ingredients) }
+        }
+        val editedSteps = remember(recipe.id, showEditDialog) {
+            mutableStateListOf<Step>().apply { addAll(recipe.steps) }
+        }
+        val fieldColors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = EmeraldDark,
+            unfocusedTextColor = EmeraldDark,
+            focusedContainerColor = Color(0xFFF6F9F7),
+            unfocusedContainerColor = Color(0xFFF6F9F7),
+            focusedBorderColor = EmeraldButton,
+            unfocusedBorderColor = EmeraldSecondary.copy(alpha = 0.45f),
+            focusedLabelColor = EmeraldButton,
+            unfocusedLabelColor = EmeraldSecondary,
+            cursorColor = EmeraldButton
+        )
+
+        Dialog(
+            onDismissRequest = { showEditDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.94f)
+                    .fillMaxHeight(0.86f)
+                    .imePadding(),
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                shadowElevation = 8.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(18.dp)
+                ) {
+                    Text(
+                        "تعديل الوصفة",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        color = EmeraldDark
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = editedTitle,
+                            onValueChange = { editedTitle = it },
+                            label = { Text("اسم الأكلة") },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = editedNotes,
+                            onValueChange = { editedNotes = it },
+                            label = { Text("ملاحظات ماما") },
+                            minLines = 2,
+                            maxLines = 5,
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        HorizontalDivider(color = EmeraldSecondary.copy(alpha = 0.2f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("المكونات", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
+                            TextButton(
+                                onClick = {
+                                    editedIngredients.add(Ingredient(name = "", amount = "حسب الرغبة", unit = ""))
+                                }
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, tint = EmeraldButton, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("إضافة مكوّن", color = EmeraldButton, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        editedIngredients.forEachIndexed { idx, ing ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = ing.name,
+                                    onValueChange = { editedIngredients[idx] = ing.copy(name = it) },
+                                    label = { Text("المكوّن") },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.weight(1.3f)
+                                )
+                                OutlinedTextField(
+                                    value = if (ing.amount == "غير محدد") "" else ing.amount,
+                                    onValueChange = { editedIngredients[idx] = ing.copy(amount = it.ifBlank { "حسب الرغبة" }) },
+                                    label = { Text("الكمية") },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    modifier = Modifier.weight(0.9f)
+                                )
+                                IconButton(onClick = { editedIngredients.removeAt(idx) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "حذف", tint = HeartRed)
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = EmeraldSecondary.copy(alpha = 0.2f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("الخطوات", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
+                            TextButton(
+                                onClick = {
+                                    editedSteps.add(Step(order = editedSteps.size + 1, description = ""))
+                                }
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, tint = EmeraldButton, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("إضافة خطوة", color = EmeraldButton, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        editedSteps.forEachIndexed { idx, step ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = step.description,
+                                    onValueChange = { editedSteps[idx] = step.copy(description = it) },
+                                    label = { Text("خطوة ${idx + 1}") },
+                                    minLines = 1,
+                                    maxLines = 4,
+                                    colors = fieldColors,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = { editedSteps.removeAt(idx) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "حذف", tint = HeartRed)
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showEditDialog = false },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("إلغاء", color = EmeraldDark, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = {
+                                if (editedTitle.isNotBlank()) {
+                                    val cleanIngredients = editedIngredients
+                                        .map { it.copy(name = it.name.trim(), amount = it.amount.trim().ifBlank { "حسب الرغبة" }, unit = it.unit.trim()) }
+                                        .filter { it.name.isNotBlank() }
+                                    val cleanSteps = editedSteps
+                                        .mapIndexedNotNull { i, st ->
+                                            val desc = st.description.trim()
+                                            if (desc.isNotBlank()) Step(order = i + 1, description = desc) else null
+                                        }
+                                    onEdit(
+                                        recipe.copy(
+                                            title = editedTitle.trim(),
+                                            notes = editedNotes.trim(),
+                                            ingredients = cleanIngredients,
+                                            steps = cleanSteps
+                                        )
+                                    )
+                                    showEditDialog = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldButton)
+                        ) {
+                            Text("حفظ", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

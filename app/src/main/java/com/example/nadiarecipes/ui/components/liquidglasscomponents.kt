@@ -1,0 +1,633 @@
+package com.example.nadiarecipes.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.nadiarecipes.ui.theme.NadiaTheme
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Full-screen luminous iridescent aurora mesh (inspired by Gemini's fluid rainbow shimmer).
+ * Adapts automatically to Light (Pearl & Opal) and Dark (Obsidian Emerald & Aurora Prism) themes.
+ * Pass `animated = true` on Splash Screen for silky 60fps drifting motion.
+ */
+@Composable
+fun LiquidGlassBackdrop(
+    modifier: Modifier = Modifier,
+    animated: Boolean = true,
+    intensity: Float = 1f
+) {
+    val c = NadiaTheme.colors
+    val phase = if (animated) {
+        val infinite = rememberInfiniteTransition(label = "aurora")
+        val p by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "auroraPhase"
+        )
+        p
+    } else {
+        0.9f
+    }
+
+    val aAlpha = ((if (c.isDark) 0.42f else 0.52f) * intensity).coerceIn(0f, 1f)
+    val bAlpha = ((if (c.isDark) 0.36f else 0.44f) * intensity).coerceIn(0f, 1f)
+    val cAlpha = ((if (c.isDark) 0.28f else 0.38f) * intensity).coerceIn(0f, 1f)
+
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .background(c.background)
+    ) {
+        val w = size.width
+        val h = size.height
+
+        // Orb 1 — Iridescent Mint/Emerald sweeping top-right <-> center
+        val o1 = Offset(
+            x = w * (0.52f + 0.36f * cos(phase)),
+            y = h * (0.24f + 0.16f * sin(phase))
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(c.auroraColorA.copy(alpha = aAlpha), Color.Transparent),
+                center = o1,
+                radius = w * 0.95f
+            ),
+            radius = w * 0.95f,
+            center = o1
+        )
+
+        // Orb 2 — Opal Blue shimmering across mid-left <-> bottom-right
+        val o2 = Offset(
+            x = w * (0.48f + 0.38f * cos(phase + 2.1f)),
+            y = h * (0.56f + 0.22f * sin(phase + 1.8f))
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(c.auroraColorB.copy(alpha = bAlpha), Color.Transparent),
+                center = o2,
+                radius = w * 0.92f
+            ),
+            radius = w * 0.92f,
+            center = o2
+        )
+
+        // Orb 3 — Soft Pearl Rose / Violet prism drifting near bottom
+        val o3 = Offset(
+            x = w * (0.50f + 0.34f * sin(phase + 4.2f)),
+            y = h * (0.82f + 0.12f * cos(phase + 3.4f))
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(c.auroraColorC.copy(alpha = cAlpha), Color.Transparent),
+                center = o3,
+                radius = w * 0.88f
+            ),
+            radius = w * 0.88f,
+            center = o3
+        )
+    }
+}
+
+/**
+ * True Liquid Glass panel: translucent frosted fill that refracts the aurora light behind it,
+ * framed with a crisp specular hairline rim. Zero shadowElevation.
+ */
+@Composable
+fun LiquidGlassSurface(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 26.dp,
+    strong: Boolean = false,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val c = NadiaTheme.colors
+    val shape = RoundedCornerShape(cornerRadius)
+    val fillBrush = Brush.verticalGradient(
+        colors = if (strong) {
+            listOf(c.glassSurfaceStrong, c.glassSurface)
+        } else {
+            listOf(
+                c.glassSurface,
+                c.glassSurface.copy(alpha = (c.glassSurface.alpha - 0.10f).coerceAtLeast(0.32f))
+            )
+        }
+    )
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            c.glassBorderHighlight,
+            c.glassBorder,
+            c.auroraColorA.copy(alpha = if (c.isDark) 0.35f else 0.25f),
+            c.glassBorder.copy(alpha = 0.45f)
+        )
+    )
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(fillBrush, shape)
+            .border(width = 1.dp, brush = rimBrush, shape = shape),
+        content = content
+    )
+}
+
+/**
+ * Sleek circular Liquid Glass settings gear button for the top bar.
+ */
+@Composable
+fun GlassSettingsButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = "Settings"
+) {
+    val c = NadiaTheme.colors
+    val haptics = LocalHapticFeedback.current
+    LiquidGlassSurface(
+        modifier = modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
+        cornerRadius = 22.dp,
+        strong = true
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Filled.Settings,
+                contentDescription = contentDescription,
+                tint = c.textPrimary,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+    }
+}
+
+data class LiquidNavItem(
+    val id: String,
+    val label: String,
+    val icon: ImageVector
+)
+
+/**
+ * Spacious 3-slot iOS Liquid Glass Floating Bottom Bar:
+ * [Home] — ( + ) — [Recipes]
+ * Massive room so every word in Arabic, English, German, and Russian fits effortlessly
+ * inside the sliding translucent glass lens capsule with ZERO clipping!
+ */
+@Composable
+fun LiquidGlassBottomBar(
+    items: List<LiquidNavItem>, // 2 items: [Home, Recipes]
+    selectedId: String,
+    isAddSelected: Boolean,
+    onItemSelected: (String) -> Unit,
+    onAddClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = NadiaTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val barShape = RoundedCornerShape(42.dp)
+    val selectedIndex = items.indexOfFirst { it.id == selectedId }
+
+    val rimBrush = Brush.linearGradient(
+        colors = if (c.isDark) {
+            listOf(
+                Color.White.copy(alpha = 0.45f),
+                c.auroraColorA.copy(alpha = 0.35f),
+                Color.White.copy(alpha = 0.14f),
+                c.auroraColorB.copy(alpha = 0.30f)
+            )
+        } else {
+            listOf(
+                Color.White,
+                c.auroraColorA.copy(alpha = 0.35f),
+                Color.White.copy(alpha = 0.85f),
+                c.auroraColorB.copy(alpha = 0.30f)
+            )
+        }
+    )
+
+    val barFill = Brush.verticalGradient(
+        colors = if (c.isDark) {
+            listOf(Color(0x991C2724), Color(0x80131C19))
+        } else {
+            listOf(Color(0xCCFFFFFF), Color(0xB3F1F8F5))
+        }
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(74.dp)
+                .clip(barShape)
+                .background(barFill, barShape)
+                .border(width = 1.dp, brush = rimBrush, shape = barShape)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
+            val totalWidth = maxWidth
+            val centerGap = 72.dp
+            val sideSlotWidth = (totalWidth - centerGap) / 2f
+
+            val lensOffsetTarget: Dp = when (selectedIndex) {
+                0 -> 0.dp
+                1 -> sideSlotWidth + centerGap
+                else -> 0.dp
+            }
+
+            val animatedOffset by animateDpAsState(
+                targetValue = lensOffsetTarget,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                label = "glassLensOffset"
+            )
+
+            val lensAlpha by animateFloatAsState(
+                targetValue = if (isAddSelected || selectedIndex < 0) 0f else 1f,
+                animationSpec = tween(durationMillis = 180),
+                label = "glassLensAlpha"
+            )
+
+            // Sliding translucent glass lens capsule
+            if (lensAlpha > 0.01f) {
+                val lensShape = RoundedCornerShape(34.dp)
+                val lensBrush = Brush.verticalGradient(
+                    colors = if (c.isDark) {
+                        listOf(
+                            Color.White.copy(alpha = 0.18f * lensAlpha),
+                            c.accent.copy(alpha = 0.16f * lensAlpha)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.92f * lensAlpha),
+                            Color(0xFFE6F2ED).copy(alpha = 0.80f * lensAlpha)
+                        )
+                    }
+                )
+                val lensRim = Brush.verticalGradient(
+                    colors = if (c.isDark) {
+                        listOf(
+                            Color.White.copy(alpha = 0.45f * lensAlpha),
+                            c.auroraColorA.copy(alpha = 0.30f * lensAlpha)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = lensAlpha),
+                            c.accent.copy(alpha = 0.40f * lensAlpha)
+                        )
+                    }
+                )
+                Box(
+                    modifier = Modifier
+                        .offset(x = animatedOffset)
+                        .width(sideSlotWidth)
+                        .fillMaxHeight()
+                        .clip(lensShape)
+                        .background(lensBrush, lensShape)
+                        .border(width = 1.dp, brush = lensRim, shape = lensShape)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.getOrNull(0)?.let { item ->
+                    NavTabSlot(
+                        item = item,
+                        selected = !isAddSelected && selectedId == item.id,
+                        modifier = Modifier.width(sideSlotWidth),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onItemSelected(item.id)
+                        }
+                    )
+                }
+
+                // Centered Soft Sage circular `+` button
+                Box(
+                    modifier = Modifier
+                        .width(centerGap)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val scale by animateFloatAsState(
+                        targetValue = if (isAddSelected) 1.09f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "addScale"
+                    )
+                    val sageBrush = Brush.verticalGradient(
+                        colors = listOf(c.accent, c.accentDeep)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .scale(scale)
+                            .clip(CircleShape)
+                            .background(sageBrush, CircleShape)
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.72f), Color.Transparent)
+                                ),
+                                shape = CircleShape
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onAddClick()
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = "إضافة",
+                            tint = Color.White,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                }
+
+                items.getOrNull(1)?.let { item ->
+                    NavTabSlot(
+                        item = item,
+                        selected = !isAddSelected && selectedId == item.id,
+                        modifier = Modifier.width(sideSlotWidth),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onItemSelected(item.id)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavTabSlot(
+    item: LiquidNavItem,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val c = NadiaTheme.colors
+    val tint by animateColorAsState(
+        targetValue = if (selected) c.textPrimary else c.textMuted,
+        animationSpec = tween(durationMillis = 180),
+        label = "navTint"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.07f else 1f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f),
+        label = "navIconScale"
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(34.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = item.icon,
+            contentDescription = item.label,
+            tint = tint,
+            modifier = Modifier
+                .size(25.dp)
+                .scale(iconScale)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = item.label,
+            color = tint,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Live audio waveform driven by real microphone amplitudes (0f..1f).
+ */
+@Composable
+fun VoiceWaveform(
+    amplitudes: List<Float>,
+    color: Color = NadiaTheme.colors.recordingRed,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.height(44.dp)) {
+        val bars = amplitudes.ifEmpty { List(28) { 0.12f } }
+        val count = bars.size
+        val barWidth = (size.width / (count * 1.85f)).coerceIn(3f, 8f)
+        val gap = if (count > 1) (size.width - count * barWidth) / (count - 1) else 0f
+        val centerY = size.height / 2f
+
+        bars.forEachIndexed { idx, raw ->
+            val level = raw.coerceIn(0.08f, 1f)
+            val barH = (level * size.height).coerceAtLeast(6f)
+            val x = idx * (barWidth + gap)
+            drawRoundRect(
+                color = color.copy(alpha = 0.45f + 0.55f * level),
+                topLeft = Offset(x, centerY - barH / 2f),
+                size = androidx.compose.ui.geometry.Size(barWidth, barH),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+            )
+        }
+    }
+}
+
+/**
+ * Subtle hairline divider (0.5.dp).
+ */
+@Composable
+fun HairlineDivider(modifier: Modifier = Modifier) {
+    val c = NadiaTheme.colors
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(0.5.dp)
+            .drawBehind { drawRect(c.divider) }
+    )
+}
+
+
+/**
+ * High-impact sweeping iridescent shimmer mesh inspired directly by Gemini's Nano Banana 3 animation.
+ * Sweeps bright prismatic opal/cyan/violet/pearl light bands smoothly across the ENTIRE screen at 60fps.
+ * Adapts automatically to Light and Dark modes.
+ */
+@Composable
+fun IridescentShimmerBackdrop(
+    modifier: Modifier = Modifier
+) {
+    val c = NadiaTheme.colors
+    val infinite = rememberInfiniteTransition(label = "shimmer")
+    val sweep by infinite.animateFloat(
+        initialValue = -0.6f,
+        targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmerSweep"
+    )
+    val drift by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmerDrift"
+    )
+
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .background(c.background)
+    ) {
+        val w = size.width
+        val h = size.height
+
+        // Deep glowing base corner blobs
+        val b1 = Offset(w * (0.2f + 0.2f * cos(drift)), h * (0.2f + 0.15f * sin(drift)))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    (if (c.isDark) Color(0xFF4AD9C1) else Color(0xFF8BE2CF)).copy(alpha = if (c.isDark) 0.45f else 0.52f),
+                    Color.Transparent
+                ),
+                center = b1,
+                radius = w * 1.15f
+            ),
+            radius = w * 1.15f,
+            center = b1
+        )
+
+        val b2 = Offset(w * (0.8f - 0.22f * cos(drift + 1.5f)), h * (0.78f - 0.18f * sin(drift + 1.2f)))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    (if (c.isDark) Color(0xFF6B8AFF) else Color(0xFFAEC7FF)).copy(alpha = if (c.isDark) 0.40f else 0.48f),
+                    Color.Transparent
+                ),
+                center = b2,
+                radius = w * 1.1f
+            ),
+            radius = w * 1.1f,
+            center = b2
+        )
+
+        // Sweeping diagonal prismatic light band (Nano Banana 3 effect!)
+        val startX = w * (sweep - 0.45f)
+        val endX = w * (sweep + 0.45f)
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = if (c.isDark) {
+                    listOf(
+                        Color.Transparent,
+                        Color(0x5575E6DA),
+                        Color(0x88FFFFFF),
+                        Color(0x66B79CFF),
+                        Color(0x44FF9AC6),
+                        Color.Transparent
+                    )
+                } else {
+                    listOf(
+                        Color.Transparent,
+                        Color(0x668AE6D4),
+                        Color(0xCCFFFFFF),
+                        Color(0x55B9A7FF),
+                        Color(0x44FFB8D2),
+                        Color.Transparent
+                    )
+                },
+                start = Offset(startX, 0f),
+                end = Offset(endX, h)
+            )
+        )
+    }
+}

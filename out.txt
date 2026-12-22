@@ -1,0 +1,155 @@
+﻿Calculating task graph as no cached configuration is available for tasks: :app:compileDebugKotlin
+
+> Configure project :app
+WARNING: The option setting 'android.disallowKotlinSourceSets=false' is experimental.
+The current default is 'true'.
+Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradle.properties file to suppress this warning.
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:generateDebugRFile UP-TO-DATE
+> Task :app:kspDebugKotlin
+
+> Task :app:compileDebugKotlin FAILED
+.\gradlew.bat : e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes
+/MainActivity.kt:232:35 Unresolved reference 'MoreTab'.
+At line:1 char:587
++ ...  } catch {} } }; .\gradlew.bat :app:compileDebugKotlin 2>&1 > out.txt
++                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (e: file:///C:/U...ence 'MoreTab'.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:459:34 Unresolved reference 'OnRecordingListener'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:460:12 'onRecordingStarted' overrides nothing.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:462:72 Unresolved reference 'listener'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:466:12 'onRecordingStopped' overrides nothing.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:467:47 Unresolved reference 'listener'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:474:45 Unresolved reference 'mapToRecipe'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:489:38 Unresolved reference 'pickNextLoadingMessage'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:497:12 'onError' overrides nothing.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:510:48 Argument type mismatch: actual type is '<anonymous>', but 'OnRecordingListener?' was expected.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:554:20 Unresolved reference 'ModePill'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:560:20 Unresolved reference 'ModePill'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:605:63 Argument type mismatch: actual type is '<anonymous>', but 'AudioRecorderHelper.OnRecordingListener' was 
+expected.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:612:80 Argument type mismatch: actual type is '<anonymous>', but 'OnRecordingListener?' was expected.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:667:24 No value passed for parameter 'content'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:675:53 Unresolved reference 'parseFreeTextWithGemini'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:676:47 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:676:59 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:678:66 Unresolved reference 'isRecipe'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:678:90 Unresolved reference 'ingredients'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:678:120 Unresolved reference 'steps'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:680:63 Unresolved reference 'reason'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:680:80 Unresolved reference 'ingredients'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:680:107 Unresolved reference 'steps'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:681:63 Unresolved reference 'ingredients'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:688:42 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:688:42 Not enough information to infer type argument for 'T'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:692:54 Unresolved reference 'pickNextLoadingMessage'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:695:40 Unresolved reference 'notifyStateChanged'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:697:29 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:698:28 Unresolved reference 'enabled'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:698:50 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:699:28 Unresolved reference 'modifier'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:699:62 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:700:28 Unresolved reference 'shape'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:700:61 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:701:28 Unresolved reference 'colors'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:701:52 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:702:24 Syntax error: Expecting an element.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:703:28 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:704:28 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:705:28 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:707:21 Syntax error: Expecting ')'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:813:12 Modifier 'private' is not applicable to 'local function'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:837:12 Modifier 'private' is not applicable to 'local function'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:892:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:938:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/MainActivity.kt
+:1001:5 Syntax error: Expecting '}'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/util/RecordingS
+ervice.kt:3:20 Conflicting import: imported name 'Application' is ambiguous.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/util/RecordingS
+ervice.kt:13:28 Conflicting import: imported name 'Keep' is ambiguous.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/util/RecordingS
+ervice.kt:14:20 Conflicting import: imported name 'Application' is ambiguous.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/util/RecordingS
+ervice.kt:15:20 Unresolved reference 'ActivityThread'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/util/RecordingS
+ervice.kt:16:28 Unresolved reference 'HandleNull'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/util/RecordingS
+ervice.kt:17:28 Conflicting import: imported name 'Keep' is ambiguous.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/util/RecordingS
+ervice.kt:63:28 Unresolved reference 'ApplicationProvider'.
+e: file:///C:/Users/zs01e/AndroidStudioProjects/NadiaRecipes/app/src/main/java/com/example/nadiarecipes/util/RecordingS
+ervice.kt:63:82 Unresolved reference 'ActivityThread'.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing 
+org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 4s
+8 actionable tasks: 2 executed, 6 up-to-date
+Configuration cache entry stored.
