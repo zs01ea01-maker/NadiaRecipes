@@ -83,7 +83,7 @@ fun LiquidGlassBackdrop(
             initialValue = 0f,
             targetValue = (2f * PI).toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 10000, easing = LinearEasing),
+                animation = tween(durationMillis = 18000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "auroraPhase"
@@ -110,7 +110,7 @@ fun LiquidGlassBackdrop(
         // Orb 1 — sweeping top-right <-> upper-center
         val o1 = Offset(
             x = w * (0.50f + 0.42f * cos(phase)),
-            y = h * (0.18f + 0.14f * sin(phase * 1.2f))
+            y = h * (0.18f + 0.14f * sin(phase))
         )
         drawCircle(
             brush = Brush.radialGradient(

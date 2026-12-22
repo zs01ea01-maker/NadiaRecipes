@@ -1,4 +1,5 @@
 package com.example.nadiarecipes.ui.screens
+import androidx.compose.ui.draw.clip
 
 import android.content.Context
 import android.content.Intent
@@ -36,8 +37,12 @@ import com.example.nadiarecipes.data.sync.FamilySyncManager
 import com.example.nadiarecipes.data.sync.JoinFamilyResult
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
-import com.example.nadiarecipes.ui.components.NadiaPotLogo
 import com.example.nadiarecipes.ui.theme.LocalAppStrings
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.nadiarecipes.R
+import com.example.nadiarecipes.ui.theme.AppThemeMode
 import com.example.nadiarecipes.ui.theme.NadiaTheme
 import kotlinx.coroutines.launch
 
@@ -72,11 +77,18 @@ fun FamilyOnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            NadiaPotLogo(
-                modifier = Modifier.size(96.dp),
-                tint = c.textPrimary,
-                accentTint = c.accentDeep,
-                animated = true
+            val onboardingIconRes = when (c.mode) {
+                AppThemeMode.SUNSET -> R.drawable.splash_icon_sunset
+                AppThemeMode.PEARL -> R.drawable.splash_icon_light
+                AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_dark
+            }
+            Image(
+                painter = painterResource(id = onboardingIconRes),
+                contentDescription = s.appName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(24.dp))
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(

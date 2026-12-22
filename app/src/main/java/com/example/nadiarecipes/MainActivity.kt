@@ -109,6 +109,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.nadiarecipes.data.DraftRecordingStore
+import com.example.nadiarecipes.data.sync.FamilyNotificationHelper
 import com.example.nadiarecipes.data.sync.FamilySyncManager
 import com.example.nadiarecipes.ui.screens.FamilyOnboardingScreen
 import com.example.nadiarecipes.ui.screens.shareFamilyInvite
@@ -148,7 +149,7 @@ private val WARM_LOADING_MESSAGES = listOf(
     "بنحفظلك سر الأكلة الحلوة بالترتيب...",
     "خليكي معايا ثواني، بنرتّبلك كل التفاصيل...",
     "بنكتبلك الوصفة بخط واضح ومرتب...",
-    "لحظة بس، بنجهّزلك المقادير والطريقة في مكانها..."
+    "بنرتبلك المقادير والخطوات..."
 )
 
 private enum class AppTab(val label: String, val icon: ImageVector) {
@@ -204,13 +205,7 @@ class MainActivity : ComponentActivity() {
                             themeMode = mode
                             prefs.edit().putString("theme_mode", mode.key).apply()
                             pendingIconMode = mode
-                            val msg = when (appLanguage) {
-                                AppLanguage.AR -> if (wasDark != mode.isDark) "تم تغيير المظهر — الأيقونة هتتحدّث لما تقفل التطبيق" else "تم تغيير المظهر"
-                                AppLanguage.EN -> "Theme updated"
-                                AppLanguage.DE -> "Design geändert"
-                                AppLanguage.RU -> "Тема обновлена"
-                            }
-                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                            // Instant seamless theme swap — no noisy toast
                         },
                         currentLanguage = appLanguage,
                         onSelectLanguage = { lang ->
@@ -345,7 +340,7 @@ private fun NadiaRecipesApp(
                         onRecipesUpdated = { cloudTriples ->
                             scope.launch {
                                 val localById = latestLocalRecipes.associateBy { it.id }
-                                for ((cloudRecipe, chunkCount, _) in cloudTriples) {
+                                for ((cloudRecipe, chunkCount, addedBy) in cloudTriples) {
                                     val existing = localById[cloudRecipe.id]
                                     val localAudio = existing?.audioFilePath
                                         ?.takeIf { java.io.File(it).exists() }
@@ -358,12 +353,15 @@ private fun NadiaRecipesApp(
                                         } else null
 
                                     val merged = cloudRecipe.copy(
-                                        familyCode = FAMILY_CODE,
+                                        familyCode = familyCode,
                                         audioFilePath = localAudio,
                                         isFavorite = existing?.isFavorite ?: false
                                     )
                                     if (existing == null) {
-                                        repository.insertRecipe(merged)
+                                    repository.insertRecipe(merged)
+                                    if (addedBy.isNotBlank() && !addedBy.equals(userName, ignoreCase = true)) {
+                                        FamilyNotificationHelper.showNewRecipeNotification(rootContext, merged.id, merged.title, addedBy)
+                                    }
                                     } else if (
                                         existing.title != merged.title ||
                                         existing.ingredients != merged.ingredients ||
@@ -408,7 +406,8 @@ private fun NadiaRecipesApp(
         if (q.isEmpty()) allRecipes
         else allRecipes.filter { r ->
             r.title.contains(q, ignoreCase = true) ||
-                r.ingredients.any { it.name.contains(q, ignoreCase = true) }
+                r.ingredients.any { it.name.contains(q, ignoreCase = true) } ||
+                (r.notes?.contains(q, ignoreCase = true) == true)
         }
     }
 
@@ -551,6 +550,16 @@ private fun NadiaRecipesApp(
                                 if (leavingName.isNotBlank()) {
                                     FamilySyncManager.removeMember(rootContext, leavingName)
                                 }
+                                // Wipe local cached recipes & audio so a new family code starts 100% clean
+                                // (Does NOT delete recipes from the old family on Firestore)
+                                allRecipes.forEach { localRecipe ->
+                                    runCatching { repository.deleteRecipe(localRecipe) }
+                                }
+                                runCatching {
+                                    java.io.File(rootContext.filesDir, "saved_recipes_audio").deleteRecursively()
+                                }
+                                selectedRecipe = null
+                                familyMembers = emptyList()
                                 FamilySyncManager.signOut(rootContext)
                                 isOnboarded = false
                             }
@@ -1020,47 +1029,6 @@ private fun MoreTab(
                     fontWeight = FontWeight.Bold,
                     color = c.textPrimary
                 )
-            }
-
-            // Icon preview + recipe count glass card
-            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 18.dp, horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    LiquidGlassSurface(
-                        modifier = Modifier.size(56.dp),
-                        cornerRadius = 16.dp,
-                        strong = true
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            val previewIconRes = when (themeMode) {
-                                AppThemeMode.SUNSET -> R.drawable.splash_icon_sunset
-                                AppThemeMode.PEARL -> R.drawable.splash_icon_light
-                                AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_dark
-                            }
-                            Image(
-                                painter = painterResource(id = previewIconRes),
-                                contentDescription = s.appName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(16.dp))
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(s.appName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.textPrimary)
-                        Text(
-                            "$totalCount ${s.recipesCountSuffix}",
-                            fontSize = 13.sp,
-                            color = c.textMuted
-                        )
-                    }
-                }
             }
 
             // Settings grouped glass panel (Appearance + Language)
@@ -2009,7 +1977,7 @@ private fun AddRecipeTab(
                             value = freeText,
                             onValueChange = { freeText = it },
                             placeholder = {
-                                Text("مثال: هاتي كيلو دقيق وحطي ملح مع شوية مية دافية...")
+                                Text(s.writeRecipeHint, color = NadiaTheme.colors.textMuted)
                             },
                             minLines = 5,
                             modifier = Modifier.fillMaxWidth(),

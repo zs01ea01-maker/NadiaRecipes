@@ -178,7 +178,7 @@ fun MainScreenContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
@@ -290,29 +290,42 @@ fun MainScreenContent(
                     ) {
                         items(favoriteRecipes, key = { "fav_${it.id}" }) { fav ->
                             LiquidGlassSurface(
-                                modifier = Modifier.clickable { onRecipeClick(fav) },
+                                modifier = Modifier
+                                    .width(116.dp)
+                                    .height(104.dp)
+                                    .clickable { onRecipeClick(fav) },
                                 cornerRadius = 20.dp,
-                                strong = true
+                                strong = false
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Favorite,
                                         contentDescription = null,
                                         tint = c.heartRed,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    Text(
-                                        text = fav.title,
-                                        color = c.textPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = fav.title,
+                                            color = c.textPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            lineHeight = 17.sp
+                                        )
+                                        Text(
+                                            text = "${fav.ingredients.size} ${s.ingredientsWord}",
+                                            color = c.textMuted,
+                                            fontSize = 10.sp,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -420,7 +433,7 @@ fun RecipeRowItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
