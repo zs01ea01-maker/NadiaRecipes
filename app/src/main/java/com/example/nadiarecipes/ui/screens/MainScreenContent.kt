@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -117,7 +118,7 @@ fun MainScreenContent(
                 top = 14.dp,
                 bottom = 128.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Unified Header (identical height & icon positions across Home and Recipes)
             item {
@@ -177,7 +178,7 @@ fun MainScreenContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
@@ -205,8 +206,8 @@ fun MainScreenContent(
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
-                    cornerRadius = 26.dp,
+                        .height(48.dp),
+                    cornerRadius = 24.dp,
                     strong = true
                 ) {
                     Row(
@@ -288,52 +289,30 @@ fun MainScreenContent(
                         contentPadding = PaddingValues(vertical = 2.dp)
                     ) {
                         items(favoriteRecipes, key = { "fav_${it.id}" }) { fav ->
-                            val author = FamilySyncManager.getRecipeAuthor(context, fav.id)
                             LiquidGlassSurface(
-                                modifier = Modifier
-                                    .widthIn(min = 160.dp, max = 215.dp)
-                                    .clickable { onRecipeClick(fav) },
-                                cornerRadius = 22.dp,
+                                modifier = Modifier.clickable { onRecipeClick(fav) },
+                                cornerRadius = 20.dp,
                                 strong = true
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Favorite,
-                                            contentDescription = null,
-                                            tint = c.heartRed,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = "${fav.ingredients.size} ${s.ingredientsWord}",
-                                            color = c.textMuted,
-                                            fontSize = 11.sp,
-                                            maxLines = 1
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Filled.Favorite,
+                                        contentDescription = null,
+                                        tint = c.heartRed,
+                                        modifier = Modifier.size(13.dp)
+                                    )
                                     Text(
                                         text = fav.title,
                                         color = c.textPrimary,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 2,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (author.isNotBlank()) {
-                                        Text(
-                                            text = "بواسطة $author",
-                                            color = c.accentDeep,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -441,17 +420,17 @@ fun RecipeRowItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
                 text = recipe.title,
                 color = c.textPrimary,
-                fontSize = 17.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -460,54 +439,37 @@ fun RecipeRowItem(
                 if (recipe.ingredients.isNotEmpty()) {
                     append("${recipe.ingredients.size} ${s.ingredientsWord}")
                 }
-                if (!recipe.notes.isNullOrBlank()) {
+                if (author.isNotBlank()) {
                     if (isNotEmpty()) append(" • ")
-                    append(recipe.notes.trim())
+                    append(author)
                 }
             }
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,
                     color = c.textMuted,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (author.isNotBlank()) {
-                Row(
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(c.accentSoft)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Person,
-                        contentDescription = null,
-                        tint = c.accentDeep,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Text(
-                        text = "تمت الإضافة بواسطة $author",
-                        color = c.accentDeep,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
         }
         if (recipe.isFavorite) {
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Filled.Favorite,
                 contentDescription = null,
                 tint = c.heartRed.copy(alpha = 0.90f),
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
+        Spacer(modifier = Modifier.width(4.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = c.textMuted.copy(alpha = 0.65f),
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -520,7 +482,7 @@ fun RecipeCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        cornerRadius = 24.dp,
+        cornerRadius = 20.dp,
         strong = false
     ) {
         RecipeRowItem(

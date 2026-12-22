@@ -1,4 +1,4 @@
-﻿package com.example.nadiarecipes
+package com.example.nadiarecipes
 
 import android.Manifest
 import android.content.ClipData
@@ -403,10 +403,6 @@ private fun NadiaRecipesApp(
         onDispose { FamilySyncManager.stopListening() }
     }
 
-    val favoriteRecipes = remember(allRecipes) {
-        allRecipes.filter { it.isFavorite }
-    }
-
     val filteredRecipes = remember(allRecipes, searchQuery) {
         val q = searchQuery.trim()
         if (q.isEmpty()) allRecipes
@@ -483,7 +479,7 @@ private fun NadiaRecipesApp(
                         userName = userName,
                         familyMemberCount = familyMembers.size,
                         totalRecipeCount = allRecipes.size,
-                        favoriteCount = favoriteRecipes.size,
+                        favoriteCount = allRecipes.count { it.isFavorite },
                         hasUnreadNotifications = false
                     )
 
@@ -494,11 +490,7 @@ private fun NadiaRecipesApp(
                         onRecipeClick = { selectedRecipe = it },
                         onOpenSettings = { currentTab = AppTab.MORE },
                         onOpenNotifications = { showNotificationsSheet = true },
-                        userName = userName,
-                        familyMemberCount = familyMembers.size,
-                        totalRecipeCount = allRecipes.size,
-                        favoriteCount = favoriteRecipes.size,
-                        hasUnreadNotifications = false
+                        userName = userName
                     )
 
                     AppTab.ADD -> AddRecipeTab(
@@ -540,7 +532,7 @@ private fun NadiaRecipesApp(
                         userName = userName,
                         familyMemberCount = familyMembers.size,
                         totalRecipeCount = allRecipes.size,
-                        favoriteCount = favoriteRecipes.size,
+                        favoriteCount = allRecipes.count { it.isFavorite },
                         hasUnreadNotifications = false
                     )
 
@@ -859,11 +851,7 @@ private fun RecipesListTab(
     onRecipeClick: (Recipe) -> Unit,
     onOpenSettings: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    userName: String = "",
-    familyMemberCount: Int = 0,
-    totalRecipeCount: Int = recipes.size,
-    favoriteCount: Int = recipes.count { it.isFavorite },
-    hasUnreadNotifications: Boolean = false
+    userName: String = ""
 ) {
     val c = NadiaTheme.colors
     Box(modifier = Modifier.fillMaxSize()) {
@@ -873,7 +861,7 @@ private fun RecipesListTab(
                 .fillMaxSize()
                 .statusBarsPadding(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 128.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
                 Row(
@@ -907,7 +895,6 @@ private fun RecipesListTab(
                     ) {
                         GlassNotificationButton(
                             onClick = onOpenNotifications,
-                            hasUnread = hasUnreadNotifications,
                             contentDescription = "الإشعارات"
                         )
                         GlassSettingsButton(onClick = onOpenSettings)
@@ -1830,18 +1817,15 @@ private fun AddRecipeTab(
                     )
                 }
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(26.dp),
-                    color = NadiaTheme.colors.glassSurface,
-                    border = BorderStroke(0.75.dp, NadiaTheme.colors.glassBorder)
+                Box(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(28.dp),
+                            .padding(vertical = 28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
                         Text(
                             if (isRecording && !isPaused) "جاري التسجيل... اضغط إيقاف لما تخلص"
@@ -1933,7 +1917,7 @@ private fun AddRecipeTab(
                                 amplitude = currentAmp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(128.dp)
+                                    .height(168.dp)
                             )
                             Button(
                                 onClick = {

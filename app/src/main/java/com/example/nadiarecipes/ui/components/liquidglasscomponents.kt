@@ -1045,24 +1045,32 @@ fun AuroraSoundRibbon(
             center = Offset(w * 0.5f, cy)
         )
 
-        // Draw 3 layered harmonic sinusoidal ribbons with tapered edges
+        // Draw 5 delicate mirrored harmonic silk strands with tapered edges
         val layers = listOf(
-            Triple(1.0f, 1.0f, 0.92f),
-            Triple(1.45f, 0.72f, 0.62f),
-            Triple(0.75f, 0.52f, 0.44f)
+            Triple(1.00f, 1.00f, 0.95f),
+            Triple(1.38f, 0.76f, 0.68f),
+            Triple(0.82f, 0.58f, 0.52f),
+            Triple(1.72f, 0.42f, 0.36f),
+            Triple(0.60f, 0.32f, 0.28f)
         )
-        val steps = 80
+        val steps = 96
         layers.forEachIndexed { layerIdx, (freq, ampScale, alpha) ->
             val path = androidx.compose.ui.graphics.Path()
-            val phaseShift = phase + layerIdx * 1.3f
+            val phaseShift = phase + layerIdx * 1.15f
+            val sign = if (layerIdx % 2 == 0) 1f else -1f
             for (i in 0..steps) {
                 val t = i.toFloat() / steps
                 val x = t * w
-                // Smooth bell envelope so waves taper cleanly to zero at left/right edges
-                val envelope = sin(t * PI).toFloat().let { it * it }
-                val wave = sin((t * 4.5f * freq * PI + phaseShift).toDouble()).toFloat()
-                val y = cy + wave * maxHeight * ampScale * envelope
+                val envelope = sin(t * PI).toFloat().let { it * it * it.coerceAtLeast(0.02f) }
+                val wave = sin((t * 4.2f * freq * PI + phaseShift).toDouble()).toFloat()
+                val y = cy + sign * wave * maxHeight * ampScale * envelope
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            val strokeW = when (layerIdx) {
+                0 -> 4.dp
+                1 -> 2.8.dp
+                2 -> 2.dp
+                else -> 1.4.dp
             }
             drawPath(
                 path = path,
@@ -1070,7 +1078,7 @@ fun AuroraSoundRibbon(
                     colors = waveColors.map { it.copy(alpha = alpha) }
                 ),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(
-                    width = (if (layerIdx == 0) 5.dp else 3.dp).toPx(),
+                    width = strokeW.toPx(),
                     cap = androidx.compose.ui.graphics.StrokeCap.Round
                 )
             )
