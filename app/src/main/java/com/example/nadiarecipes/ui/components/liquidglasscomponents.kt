@@ -631,3 +631,150 @@ fun IridescentShimmerBackdrop(
         )
     }
 }
+
+
+/**
+ * Sculptural 3D Glowing Glass Voice Recording Orb with concentric animated harmonic wave rings.
+ * Directly inspired by the Sunset Opal, Pure Pearl Opal, and Obsidian Sunset approved mockups.
+ */
+@Composable
+fun VoiceRecordingOrb(
+    isRecording: Boolean,
+    amplitude: Float, // 0f..1f
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector
+) {
+    val c = NadiaTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val infinite = rememberInfiniteTransition(label = "orbWaves")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isRecording) 2600 else 5600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orbPhase"
+    )
+    val smoothAmp by animateFloatAsState(
+        targetValue = if (isRecording) amplitude.coerceIn(0.08f, 1f) else 0f,
+        animationSpec = tween(durationMillis = 90),
+        label = "orbAmp"
+    )
+    val orbScale by animateFloatAsState(
+        targetValue = if (isRecording) 1f + smoothAmp * 0.14f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 300f),
+        label = "orbScale"
+    )
+
+    Box(
+        modifier = modifier
+            .size(210.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onClick()
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        // Concentric harmonic luminous rings
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val baseR = size.minDimension * 0.25f
+
+            // Ambient radial halo
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        c.orbCoreDeep.copy(alpha = if (isRecording) 0.40f + smoothAmp * 0.22f else 0.18f),
+                        c.orbRingB.copy(alpha = if (isRecording) 0.18f else 0.08f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = size.minDimension * 0.50f
+                ),
+                radius = size.minDimension * 0.50f,
+                center = center
+            )
+
+            val ringCount = if (isRecording) 4 else 2
+            for (rIdx in 0 until ringCount) {
+                val expand = rIdx * 0.18f + (if (isRecording) smoothAmp * 0.16f else 0f)
+                val radius = baseR * (1.28f + expand)
+                val path = androidx.compose.ui.graphics.Path()
+                val steps = 72
+                val wobble = if (isRecording) 5f + smoothAmp * 14f else 2.5f
+                val freq = 5 + rIdx
+                val alpha = (if (isRecording) 0.58f else 0.28f) - rIdx * 0.12f
+                val strokeColor = if (rIdx % 2 == 0) c.orbRingA else c.orbRingB
+
+                for (s in 0..steps) {
+                    val theta = (s.toFloat() / steps) * (2f * PI).toFloat()
+                    val wave = sin(theta * freq + phase + rIdx * 1.4f) * wobble
+                    val rr = radius + wave
+                    val px = center.x + rr * cos(theta)
+                    val py = center.y + rr * sin(theta)
+                    if (s == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+                drawPath(
+                    path = path,
+                    color = strokeColor.copy(alpha = alpha.coerceAtLeast(0.08f)),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (rIdx == 0) 3.5f else 2f)
+                )
+            }
+        }
+
+        // Sculptural 3D glowing glass orb core
+        Box(
+            modifier = Modifier
+                .size(106.dp)
+                .scale(orbScale)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = if (isRecording) {
+                            listOf(
+                                Color.White.copy(alpha = 0.92f),
+                                c.orbCoreLight,
+                                c.orbCoreDeep,
+                                c.orbCoreDeep.copy(alpha = 0.92f)
+                            )
+                        } else {
+                            listOf(
+                                Color.White.copy(alpha = 0.85f),
+                                c.orbCoreLight.copy(alpha = 0.85f),
+                                c.accentDeep
+                            )
+                        },
+                        center = Offset(34f, 30f),
+                        radius = 160f
+                    ),
+                    CircleShape
+                )
+                .border(
+                    width = 1.5.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.95f),
+                            c.orbRingA.copy(alpha = 0.45f),
+                            c.orbRingB.copy(alpha = 0.35f)
+                        )
+                    ),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(38.dp)
+            )
+        }
+    }
+}

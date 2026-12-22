@@ -16,8 +16,8 @@ android {
         applicationId = "com.example.nadiarecipes"
         minSdk = 33
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.2.0"
+        versionCode = 15
+        versionName = "1.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val props = Properties()

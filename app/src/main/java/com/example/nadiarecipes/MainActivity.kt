@@ -19,6 +19,8 @@ import com.example.nadiarecipes.ui.components.VoiceWaveform
 import com.example.nadiarecipes.ui.theme.AppLanguage
 import com.example.nadiarecipes.ui.theme.LocalAppLanguage
 import com.example.nadiarecipes.ui.theme.LocalAppStrings
+import com.example.nadiarecipes.ui.components.VoiceRecordingOrb
+import com.example.nadiarecipes.ui.theme.AppThemeMode
 import com.example.nadiarecipes.ui.theme.NadiaTheme
 import com.example.nadiarecipes.ui.theme.stringsFor
 import android.os.Bundle
@@ -149,13 +151,13 @@ private enum class AppTab(val label: String, val icon: ImageVector) {
 }
 
 class MainActivity : ComponentActivity() {
-    private var pendingIconDark: Boolean? = null
+    private var pendingIconMode: AppThemeMode? = null
 
     override fun onStop() {
         super.onStop()
-        pendingIconDark?.let { dark ->
-            switchLauncherIcon(applicationContext, dark)
-            pendingIconDark = null
+        pendingIconMode?.let { mode ->
+            switchLauncherIcon(applicationContext, mode)
+            pendingIconMode = null
         }
     }
 
@@ -169,13 +171,15 @@ class MainActivity : ComponentActivity() {
 
         val prefs = getSharedPreferences("nadia_prefs", Context.MODE_PRIVATE)
         setContent {
-            var isDarkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", false)) }
+            var themeMode by remember {
+                mutableStateOf(AppThemeMode.fromKey(prefs.getString("theme_mode", "sunset")))
+            }
             var appLanguage by remember {
                 mutableStateOf(AppLanguage.fromCode(prefs.getString("language_code", "ar")))
             }
             val appStrings = remember(appLanguage) { stringsFor(appLanguage) }
 
-            NadiaRecipesTheme(darkTheme = isDarkTheme) {
+            NadiaRecipesTheme(themeMode = themeMode) {
                 CompositionLocalProvider(
                     LocalAppLanguage provides appLanguage,
                     LocalAppStrings provides appStrings,
@@ -185,16 +189,17 @@ class MainActivity : ComponentActivity() {
                         repository = repository,
                         geminiRepository = geminiRepository,
                         recorder = recorder,
-                        isDarkTheme = isDarkTheme,
-                        onToggleDarkTheme = { dark ->
-                            isDarkTheme = dark
-                            prefs.edit().putBoolean("dark_theme", dark).apply()
-                            pendingIconDark = dark
+                        themeMode = themeMode,
+                        onSelectThemeMode = { mode ->
+                            val wasDark = themeMode.isDark
+                            themeMode = mode
+                            prefs.edit().putString("theme_mode", mode.key).apply()
+                            pendingIconMode = mode
                             val msg = when (appLanguage) {
-                                AppLanguage.AR -> "تم تغيير المظهر — الأيقونة هتتحدّث لما تقفل التطبيق"
-                                AppLanguage.EN -> "Theme updated — icon updates when you close the app"
-                                AppLanguage.DE -> "Design geändert — Symbol aktualisiert sich beim Schließen"
-                                AppLanguage.RU -> "Тема обновлена — значок обновится при выходе"
+                                AppLanguage.AR -> if (wasDark != mode.isDark) "تم تغيير المظهر — الأيقونة هتتحدّث لما تقفل التطبيق" else "تم تغيير المظهر"
+                                AppLanguage.EN -> "Theme updated"
+                                AppLanguage.DE -> "Design geändert"
+                                AppLanguage.RU -> "Тема обновлена"
                             }
                             Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
                         },
@@ -215,8 +220,8 @@ private fun NadiaRecipesApp(
     repository: RecipeRepository,
     geminiRepository: GeminiRepository,
     recorder: AudioRecorderHelper,
-    isDarkTheme: Boolean,
-    onToggleDarkTheme: (Boolean) -> Unit,
+    themeMode: AppThemeMode,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit
 ) {
@@ -415,8 +420,8 @@ private fun NadiaRecipesApp(
 
                     AppTab.MORE -> MoreTab(
                         totalCount = allRecipes.size,
-                        isDarkTheme = isDarkTheme,
-                        onToggleDarkTheme = onToggleDarkTheme,
+                        themeMode = themeMode,
+                        onSelectThemeMode = onSelectThemeMode,
                         currentLanguage = currentLanguage,
                         onSelectLanguage = onSelectLanguage,
                         onBack = { currentTab = AppTab.HOME }
@@ -553,7 +558,11 @@ private fun SplashScreen() {
             ) {
                 Image(
                     painter = painterResource(
-                        id = if (c.isDark) R.drawable.splash_icon_dark else R.drawable.splash_icon_light
+                        id = when (c.mode) {
+                            AppThemeMode.SUNSET -> R.drawable.splash_icon_sunset
+                            AppThemeMode.PEARL -> R.drawable.splash_icon_light
+                            AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_dark
+                        }
                     ),
                     contentDescription = s.appName,
                     modifier = Modifier.fillMaxSize()
@@ -728,8 +737,8 @@ private fun ModePill(
 @Composable
 private fun MoreTab(
     totalCount: Int,
-    isDarkTheme: Boolean,
-    onToggleDarkTheme: (Boolean) -> Unit,
+    themeMode: AppThemeMode,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
     onBack: () -> Unit = {}
@@ -788,7 +797,11 @@ private fun MoreTab(
                 ) {
                     Image(
                         painter = painterResource(
-                            id = if (isDarkTheme) R.drawable.splash_icon_dark else R.drawable.splash_icon_light
+                            id = when (themeMode) {
+                            AppThemeMode.SUNSET -> R.drawable.splash_icon_sunset
+                            AppThemeMode.PEARL -> R.drawable.splash_icon_light
+                            AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_dark
+                        }
                         ),
                         contentDescription = s.appName,
                         modifier = Modifier
@@ -809,37 +822,65 @@ private fun MoreTab(
             // Settings grouped glass panel (Appearance + Language)
             LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = if (isDarkTheme) Icons.Filled.DarkMode else Icons.Filled.LightMode,
-                            contentDescription = null,
-                            tint = c.accentDeep,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(s.appearanceLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
-                            Text(
-                                text = "${if (isDarkTheme) s.darkMode else s.lightMode} • ${s.appIconAutoHint}",
-                                fontSize = 12.sp,
-                                color = c.textMuted
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (themeMode.isDark) Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                                contentDescription = null,
+                                tint = c.accentDeep,
+                                modifier = Modifier.size(22.dp)
                             )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(s.appearanceLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                                Text(s.appIconAutoHint, fontSize = 12.sp, color = c.textMuted)
+                            }
                         }
-                        Switch(
-                            checked = isDarkTheme,
-                            onCheckedChange = onToggleDarkTheme,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = c.accentDeep,
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = c.divider
-                            )
-                        )
+                        // Sleek 3-theme pill selector: Sunset / Pearl / Obsidian
+                        val labels = when (currentLanguage) {
+                            AppLanguage.AR -> Triple("غروب", "لؤلؤي", "داكن")
+                            AppLanguage.EN -> Triple("Sunset", "Pearl", "Obsidian")
+                            AppLanguage.DE -> Triple("Sunset", "Perle", "Dunkel")
+                            AppLanguage.RU -> Triple("Закат", "Жемчуг", "Тёмный")
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(c.accentSoft.copy(alpha = 0.7f))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                AppThemeMode.SUNSET to labels.first,
+                                AppThemeMode.PEARL to labels.second,
+                                AppThemeMode.OBSIDIAN to labels.third
+                            ).forEach { (mode, label) ->
+                                val active = themeMode == mode
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (active) c.accentDeep else Color.Transparent)
+                                        .clickable { onSelectThemeMode(mode) }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) Color.White else c.textPrimary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     HairlineDivider(modifier = Modifier.padding(horizontal = 18.dp))
@@ -958,22 +999,23 @@ private fun MoreTab(
     }
 }
 
-private fun switchLauncherIcon(context: Context, useDark: Boolean) {
+private fun switchLauncherIcon(context: Context, mode: AppThemeMode) {
     val pm = context.packageManager
     val pkg = context.packageName
-    val lightAlias = ComponentName(pkg, "$pkg.MainActivityLight")
-    val darkAlias = ComponentName(pkg, "$pkg.MainActivityDark")
+    val aliases = mapOf(
+        AppThemeMode.SUNSET to ComponentName(pkg, "$pkg.MainActivitySunset"),
+        AppThemeMode.PEARL to ComponentName(pkg, "$pkg.MainActivityLight"),
+        AppThemeMode.OBSIDIAN to ComponentName(pkg, "$pkg.MainActivityDark")
+    )
     runCatching {
-        pm.setComponentEnabledSetting(
-            if (useDark) darkAlias else lightAlias,
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP
-        )
-        pm.setComponentEnabledSetting(
-            if (useDark) lightAlias else darkAlias,
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP
-        )
+        aliases.forEach { (m, comp) ->
+            val state = if (m == mode) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            pm.setComponentEnabledSetting(comp, state, PackageManager.DONT_KILL_APP)
+        }
     }
 }
 
@@ -1499,87 +1541,41 @@ private fun AddRecipeTab(
                                 }
                             }
 
-                            val pulseAnim = rememberInfiniteTransition(label = "micPulse")
-                            val pulseScale by pulseAnim.animateFloat(
-                                initialValue = 1f,
-                                targetValue = if (isRecording) 1.38f else 1.08f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(durationMillis = if (isRecording) 950 else 1800, easing = LinearEasing),
-                                    repeatMode = RepeatMode.Restart
-                                ),
-                                label = "pulseScale"
-                            )
-                            val pulseAlpha by pulseAnim.animateFloat(
-                                initialValue = if (isRecording) 0.42f else 0.14f,
-                                targetValue = 0f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(durationMillis = if (isRecording) 950 else 1800, easing = LinearEasing),
-                                    repeatMode = RepeatMode.Restart
-                                ),
-                                label = "pulseAlpha"
+                            val currentAmp = amplitudes.lastOrNull() ?: 0.12f
+                            VoiceRecordingOrb(
+                                isRecording = isRecording,
+                                amplitude = currentAmp,
+                                icon = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
+                                onClick = {
+                                    if (!isAnalyzing) {
+                                        if (isRecording) {
+                                            recorder.stopRecording(listener)
+                                        } else {
+                                            val granted = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.RECORD_AUDIO
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (hasDraft) {
+                                                showOverwriteDraftDialog = true
+                                            } else if (granted) {
+                                                stopDraftPlayback()
+                                                recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+                                            } else {
+                                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            }
+                                        }
+                                    }
+                                }
                             )
 
                             if (isRecording) {
                                 VoiceWaveform(
                                     amplitudes = amplitudes,
-                                    color = NadiaTheme.colors.recordingRed,
+                                    color = NadiaTheme.colors.accentDeep,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 8.dp)
                                 )
-                            }
-
-                            Box(
-                                modifier = Modifier.size(124.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                // Concentric pulsing halo ring
-                                Box(
-                                    modifier = Modifier
-                                        .size(92.dp)
-                                        .scale(pulseScale)
-                                        .clip(CircleShape)
-                                        .background(
-                                            (if (isRecording) NadiaTheme.colors.recordingRed else NadiaTheme.colors.accent)
-                                                .copy(alpha = pulseAlpha)
-                                        )
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(92.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isRecording) NadiaTheme.colors.recordingRed
-                                            else NadiaTheme.colors.accentDeep
-                                        )
-                                        .clickable(enabled = !isAnalyzing) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            if (isRecording) {
-                                                recorder.stopRecording(listener)
-                                            } else {
-                                                val granted = ContextCompat.checkSelfPermission(
-                                                    context,
-                                                    Manifest.permission.RECORD_AUDIO
-                                                ) == PackageManager.PERMISSION_GRANTED
-                                                if (hasDraft) {
-                                                    showOverwriteDraftDialog = true
-                                                } else if (granted) {
-                                                    stopDraftPlayback()
-                                                    recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
-                                                } else {
-                                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                                }
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
-                                        contentDescription = if (isRecording) "إيقاف" else "تسجيل",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(40.dp)
-                                    )
-                                }
                             }
                         }
                     }

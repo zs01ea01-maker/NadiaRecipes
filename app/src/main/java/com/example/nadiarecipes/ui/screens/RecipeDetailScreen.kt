@@ -662,8 +662,8 @@ fun RecipeDetailScreen(
         val fieldColors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = EmeraldDark,
             unfocusedTextColor = EmeraldDark,
-            focusedContainerColor = Color(0xFFF6F9F7),
-            unfocusedContainerColor = Color(0xFFF6F9F7),
+            focusedContainerColor = NadiaTheme.colors.background,
+            unfocusedContainerColor = NadiaTheme.colors.background,
             focusedBorderColor = EmeraldButton,
             unfocusedBorderColor = EmeraldSecondary.copy(alpha = 0.45f),
             focusedLabelColor = EmeraldButton,
@@ -681,7 +681,7 @@ fun RecipeDetailScreen(
                     .fillMaxHeight(0.86f)
                     .imePadding(),
                 shape = RoundedCornerShape(24.dp),
-                color = Color.White,
+                color = NadiaTheme.colors.surface,
                 shadowElevation = 8.dp
             ) {
                 Column(

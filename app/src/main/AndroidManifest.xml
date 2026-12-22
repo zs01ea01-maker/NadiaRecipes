@@ -12,9 +12,9 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher_light"
+        android:icon="@mipmap/ic_launcher_sunset"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_light"
+        android:roundIcon="@mipmap/ic_launcher_sunset"
         android:supportsRtl="true"
         android:theme="@style/Theme.NadiaRecipes">
 
@@ -26,8 +26,21 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity-alias
-            android:name=".MainActivityLight"
+            android:name=".MainActivitySunset"
             android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_sunset"
+            android:roundIcon="@mipmap/ic_launcher_sunset"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityLight"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_light"
             android:roundIcon="@mipmap/ic_launcher_light"
