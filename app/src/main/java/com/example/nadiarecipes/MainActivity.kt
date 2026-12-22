@@ -109,10 +109,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.nadiarecipes.data.DraftRecordingStore
 import com.example.nadiarecipes.data.sync.FamilySyncManager
 import com.example.nadiarecipes.ui.screens.FamilyOnboardingScreen
-import com.example.nadiarecipes.ui.screens.FamilyQrInviteDialog
 import com.example.nadiarecipes.ui.screens.shareFamilyInvite
-import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Logout
 import com.example.nadiarecipes.util.AudioRecorderHelper
 import kotlinx.coroutines.Dispatchers
@@ -325,6 +324,7 @@ private fun NadiaRecipesApp(
     var isOnboarded by remember { mutableStateOf(FamilySyncManager.isOnboarded(rootContext)) }
     var userName by remember { mutableStateOf(FamilySyncManager.getUserName(rootContext)) }
     var familyCode by remember { mutableStateOf(FamilySyncManager.getFamilyCode(rootContext)) }
+    var familyMembers by remember { mutableStateOf<List<String>>(emptyList()) }
 
     val allRecipes by repository.getAllRecipes(FAMILY_CODE)
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -373,6 +373,7 @@ private fun NadiaRecipesApp(
                                 }
                             }
                         },
+                        onMembersUpdated = { members -> familyMembers = members },
                         onRecipeRemoved = { removedId ->
                             scope.launch {
                                 val target = latestLocalRecipes.firstOrNull { it.id == removedId }
@@ -420,15 +421,11 @@ private fun NadiaRecipesApp(
             SplashScreen()
         } else if (!isOnboarded) {
             FamilyOnboardingScreen(
-                initialName = userName,
-                initialFamilyCode = familyCode,
                 onComplete = { enteredName, enteredCode ->
-                    FamilySyncManager.saveAccount(rootContext, enteredName, enteredCode)
                     userName = enteredName
                     familyCode = enteredCode
                     isOnboarded = true
                     scope.launch {
-                        // Upload any existing local recipes immediately on first join
                         FamilySyncManager.pushAllLocalRecipes(rootContext, allRecipes)
                     }
                     Toast.makeText(rootContext, "أهلاً يا $enteredName!", Toast.LENGTH_SHORT).show()
@@ -528,6 +525,7 @@ private fun NadiaRecipesApp(
                         onSelectLanguage = onSelectLanguage,
                         userName = userName,
                         familyCode = familyCode,
+                        familyMembers = familyMembers,
                         onSignOut = {
                             FamilySyncManager.signOut(rootContext)
                             isOnboarded = false
@@ -843,7 +841,8 @@ private fun MoreTab(
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
     userName: String = "",
-    familyCode: String = FamilySyncManager.DEFAULT_FAMILY_CODE,
+    familyCode: String = "",
+    familyMembers: List<String> = emptyList(),
     onSignOut: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
@@ -1013,8 +1012,7 @@ private fun MoreTab(
                 }
             }
 
-            // Account & Family Invite card (Always-on sync + QR Code + WhatsApp share)
-            var showQrDialog by remember { mutableStateOf(false) }
+            // Account, Family Invite & Live Members card (NO QR, 1-tap direct APK download link)
             LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                 Column(
                     modifier = Modifier
@@ -1054,7 +1052,7 @@ private fun MoreTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(s.familyCodeLabel, fontSize = 12.sp, color = c.textMuted)
                             Text(
-                                text = familyCode,
+                                text = familyCode.ifBlank { "-" },
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = c.textPrimary,
@@ -1070,46 +1068,50 @@ private fun MoreTab(
                         }
                     }
 
-                    Row(
+                    Button(
+                        onClick = { shareFamilyInvite(context, familyCode, userName) },
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = c.accentDeep,
+                            contentColor = c.onAccent
+                        )
                     ) {
-                        OutlinedButton(
-                            onClick = { showQrDialog = true },
-                            modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, c.accentDeep.copy(alpha = 0.6f))
-                        ) {
-                            Icon(Icons.Filled.QrCode2, contentDescription = null, tint = c.accentDeep, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("عرض QR", color = c.textPrimary, fontWeight = FontWeight.SemiBold)
-                        }
-                        Button(
-                            onClick = { shareFamilyInvite(context, familyCode, userName.ifBlank { "أهلك" }) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = c.accentDeep,
-                                contentColor = c.onAccent
+                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("إرسال دعوة ورابط التحميل", fontWeight = FontWeight.Bold)
+                    }
+
+                    if (familyMembers.isNotEmpty()) {
+                        HairlineDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "أعضاء العيلة (${familyMembers.size})",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = c.textSecondary
                             )
-                        ) {
-                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("دعوة", fontWeight = FontWeight.Bold)
+                            familyMembers.forEach { member ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Person,
+                                        contentDescription = null,
+                                        tint = c.accentDeep,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = if (member == userName) "$member (أنت)" else member,
+                                        fontSize = 14.sp,
+                                        color = c.textPrimary,
+                                        fontWeight = if (member == userName) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-
-            if (showQrDialog) {
-                FamilyQrInviteDialog(
-                    familyCode = familyCode,
-                    userName = userName.ifBlank { "أهلك" },
-                    onCopyCode = {
-                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cb.setPrimaryClip(ClipData.newPlainText("Family Code", familyCode))
-                        Toast.makeText(context, "تم نسخ كود العيلة", Toast.LENGTH_SHORT).show()
-                    },
-                    onDismiss = { showQrDialog = false }
-                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))

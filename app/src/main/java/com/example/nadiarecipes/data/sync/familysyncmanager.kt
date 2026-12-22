@@ -18,11 +18,21 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
+ * Result of trying to join/enter a family with a username and family code.
+ */
+sealed class JoinFamilyResult {
+    data class Success(val userName: String, val familyCode: String) : JoinFamilyResult()
+    data class UsernameTaken(val userName: String) : JoinFamilyResult()
+    data class Error(val message: String) : JoinFamilyResult()
+}
+
+/**
  * Always-on, 100% FREE Spark-plan family sync using ONLY Cloud Firestore + Anonymous Auth.
- * - Tracks user display name ("user_name") and family code ("family_code")
- * - Real-time two-way sync: add, edit, AND delete propagate to every family phone automatically
- * - Voice recordings (.m4a) are stored as compact Base64 chunks (~450 KB) under audioChunks/
- *   and cached locally in saved_recipes_audio/ for offline playback
+ * - NO hardcoded default family code inside the app
+ * - Unique usernames per family (like Instagram), tied to device Firebase Auth UID
+ * - Real-time family members list (families/{familyCode}/members/{nameKey})
+ * - Real-time two-way sync: add, edit, AND delete propagate automatically
+ * - Voice recordings (.m4a) chunked in Base64 (~450 KB) under audioChunks/ and cached offline
  */
 object FamilySyncManager {
     private const val TAG = "FamilySyncManager"
@@ -30,13 +40,15 @@ object FamilySyncManager {
     private const val KEY_FAMILY_CODE = "family_code"
     private const val KEY_USER_NAME = "user_name"
     private const val KEY_ONBOARDED = "family_onboarded"
-    const val DEFAULT_FAMILY_CODE = "NADIA-2026"
-    const val QR_PREFIX = "NADIA-FAMILY:"
+
+    const val DIRECT_DOWNLOAD_URL =
+        "https://github.com/zs01ea01-maker/NadiaRecipes/releases/latest/download/NadiaRecipes.apk"
 
     private const val CHUNK_SIZE_BYTES = 450 * 1024
     private const val MAX_AUDIO_BYTES = 12 * 1024 * 1024
 
-    private var listenerRegistration: ListenerRegistration? = null
+    private var recipesListener: ListenerRegistration? = null
+    private var membersListener: ListenerRegistration? = null
 
     fun isFirebaseAvailable(context: Context): Boolean {
         return try {
@@ -49,8 +61,8 @@ object FamilySyncManager {
     fun isOnboarded(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val hasName = !prefs.getString(KEY_USER_NAME, "").isNullOrBlank()
-        val flag = prefs.getBoolean(KEY_ONBOARDED, false)
-        return flag && hasName
+        val hasCode = !prefs.getString(KEY_FAMILY_CODE, "").isNullOrBlank()
+        return prefs.getBoolean(KEY_ONBOARDED, false) && hasName && hasCode
     }
 
     fun getUserName(context: Context): String {
@@ -60,8 +72,15 @@ object FamilySyncManager {
             .orEmpty()
     }
 
+    fun getFamilyCode(context: Context): String {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_FAMILY_CODE, "")
+            ?.trim()
+            .orEmpty()
+    }
+
     fun saveAccount(context: Context, userName: String, familyCode: String) {
-        val cleanName = userName.trim().ifBlank { "عضو العيلة" }
+        val cleanName = userName.trim()
         val cleanCode = sanitizeFamilyCode(familyCode)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -79,36 +98,13 @@ object FamilySyncManager {
             .apply()
     }
 
-    fun getFamilyCode(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_FAMILY_CODE, DEFAULT_FAMILY_CODE) ?: DEFAULT_FAMILY_CODE
-        return sanitizeFamilyCode(raw)
-    }
-
-    fun setFamilyCode(context: Context, code: String) {
-        val cleaned = sanitizeFamilyCode(code)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_FAMILY_CODE, cleaned)
-            .apply()
-    }
-
-    /** Parses raw typed text or scanned QR payload ("NADIA-FAMILY:NADIA-2026"). */
-    fun extractCodeFromQrOrText(raw: String): String {
-        val trimmed = raw.trim()
-        val withoutPrefix = if (trimmed.startsWith(QR_PREFIX, ignoreCase = true)) {
-            trimmed.substring(QR_PREFIX.length)
-        } else {
-            trimmed
-        }
-        return sanitizeFamilyCode(withoutPrefix)
-    }
-
-    fun buildQrPayload(familyCode: String): String = "$QR_PREFIX${sanitizeFamilyCode(familyCode)}"
-
     fun sanitizeFamilyCode(raw: String): String {
-        val cleaned = raw.trim().uppercase().replace(Regex("[^A-Z0-9-]"), "")
-        return if (cleaned.length >= 3) cleaned else DEFAULT_FAMILY_CODE
+        return raw.trim().uppercase().replace(Regex("[^A-Z0-9-]"), "")
+    }
+
+    /** Normalized document key for checking unique usernames inside a family. */
+    fun usernameKey(raw: String): String {
+        return raw.trim().lowercase().replace(Regex("\\s+"), "_")
     }
 
     suspend fun ensureSignedIn(context: Context): Boolean = withContext(Dispatchers.IO) {
@@ -125,12 +121,83 @@ object FamilySyncManager {
         }
     }
 
+    private fun currentUid(): String? {
+        return try {
+            FirebaseAuth.getInstance().currentUser?.uid
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /**
-     * Automatically pushes a newly added or edited recipe (plus chunked audio) to Firestore.
+     * Checks whether the requested username is already taken by a DIFFERENT device
+     * inside the same family code. If free (or owned by this same device), claims it.
      */
+    suspend fun joinFamily(
+        context: Context,
+        rawName: String,
+        rawCode: String
+    ): JoinFamilyResult = withContext(Dispatchers.IO) {
+        val cleanName = rawName.trim()
+        val cleanCode = sanitizeFamilyCode(rawCode)
+
+        if (cleanName.isEmpty()) {
+            return@withContext JoinFamilyResult.Error("اكتب الاسم الأول")
+        }
+        if (cleanCode.length < 4) {
+            return@withContext JoinFamilyResult.Error("كود العيلة لازم يكون 4 حروف أو أرقام على الأقل")
+        }
+
+        if (!isFirebaseAvailable(context)) {
+            saveAccount(context, cleanName, cleanCode)
+            return@withContext JoinFamilyResult.Success(cleanName, cleanCode)
+        }
+
+        if (!ensureSignedIn(context)) {
+            return@withContext JoinFamilyResult.Error("تعذّر الاتصال بالسحابة، تأكد من الإنترنت")
+        }
+
+        val uid = currentUid()
+            ?: return@withContext JoinFamilyResult.Error("تعذّر تسجيل الدخول، جرّب تاني")
+
+        try {
+            val memberKey = usernameKey(cleanName)
+            val memberRef = FirebaseFirestore.getInstance()
+                .collection("families")
+                .document(cleanCode)
+                .collection("members")
+                .document(memberKey)
+
+            val snap = memberRef.get().await()
+            if (snap.exists()) {
+                val existingUid = snap.getString("uid")
+                if (!existingUid.isNullOrBlank() && existingUid != uid) {
+                    return@withContext JoinFamilyResult.UsernameTaken(cleanName)
+                }
+            }
+
+            memberRef.set(
+                hashMapOf(
+                    "name" to cleanName,
+                    "nameKey" to memberKey,
+                    "uid" to uid,
+                    "joinedAt" to System.currentTimeMillis()
+                ),
+                SetOptions.merge()
+            ).await()
+
+            saveAccount(context, cleanName, cleanCode)
+            JoinFamilyResult.Success(cleanName, cleanCode)
+        } catch (e: Exception) {
+            Log.e(TAG, "joinFamily failed", e)
+            JoinFamilyResult.Error("تعذّر الدخول، تأكد من الإنترنت وحاول تاني")
+        }
+    }
+
     suspend fun pushRecipe(context: Context, recipe: Recipe): Result<Unit> =
         withContext(Dispatchers.IO) {
-            if (!isFirebaseAvailable(context)) {
+            val familyCode = getFamilyCode(context)
+            if (familyCode.isBlank() || !isFirebaseAvailable(context)) {
                 return@withContext Result.success(Unit)
             }
             if (!ensureSignedIn(context)) {
@@ -138,8 +205,7 @@ object FamilySyncManager {
             }
 
             try {
-                val familyCode = getFamilyCode(context)
-                val addedBy = getUserName(context).ifBlank { "العيلة" }
+                val addedBy = getUserName(context)
                 val db = FirebaseFirestore.getInstance()
                 val recipeRef = db.collection("families")
                     .document(familyCode)
@@ -158,12 +224,7 @@ object FamilySyncManager {
                         chunks.forEachIndexed { idx, chunk ->
                             val b64 = Base64.encodeToString(chunk.toByteArray(), Base64.NO_WRAP)
                             chunksCol.document(idx.toString())
-                                .set(
-                                    hashMapOf(
-                                        "index" to idx,
-                                        "data" to b64
-                                    )
-                                )
+                                .set(hashMapOf("index" to idx, "data" to b64))
                                 .await()
                         }
                         audioChunkCount = chunks.size
@@ -174,17 +235,10 @@ object FamilySyncManager {
                     "id" to recipe.id,
                     "title" to recipe.title,
                     "ingredients" to recipe.ingredients.map {
-                        hashMapOf(
-                            "name" to it.name,
-                            "amount" to it.amount,
-                            "unit" to it.unit
-                        )
+                        hashMapOf("name" to it.name, "amount" to it.amount, "unit" to it.unit)
                     },
                     "steps" to recipe.steps.map {
-                        hashMapOf(
-                            "order" to it.order,
-                            "description" to it.description
-                        )
+                        hashMapOf("order" to it.order, "description" to it.description)
                     },
                     "transcript" to recipe.transcript,
                     "notes" to recipe.notes,
@@ -202,12 +256,10 @@ object FamilySyncManager {
             }
         }
 
-    /**
-     * Deletes a recipe document and its audioChunks from Firestore (propagates to all devices).
-     */
     suspend fun deleteRecipe(context: Context, recipeId: String): Result<Unit> =
         withContext(Dispatchers.IO) {
-            if (!isFirebaseAvailable(context)) {
+            val familyCode = getFamilyCode(context)
+            if (familyCode.isBlank() || !isFirebaseAvailable(context)) {
                 return@withContext Result.success(Unit)
             }
             if (!ensureSignedIn(context)) {
@@ -215,7 +267,6 @@ object FamilySyncManager {
             }
 
             try {
-                val familyCode = getFamilyCode(context)
                 val recipeRef = FirebaseFirestore.getInstance()
                     .collection("families")
                     .document(familyCode)
@@ -228,7 +279,6 @@ object FamilySyncManager {
                         doc.reference.delete().await()
                     }
                 } catch (_: Exception) {
-                    // Text-only recipes have no chunks
                 }
 
                 recipeRef.delete().await()
@@ -251,7 +301,10 @@ object FamilySyncManager {
 
     suspend fun ensureLocalAudio(context: Context, recipeId: String, audioChunkCount: Int): String? =
         withContext(Dispatchers.IO) {
-            if (audioChunkCount <= 0 || !isFirebaseAvailable(context)) return@withContext null
+            val familyCode = getFamilyCode(context)
+            if (familyCode.isBlank() || audioChunkCount <= 0 || !isFirebaseAvailable(context)) {
+                return@withContext null
+            }
             val dir = File(context.filesDir, "saved_recipes_audio").apply { mkdirs() }
             val localFile = File(dir, "cloud_$recipeId.m4a")
             if (localFile.exists() && localFile.length() > 0L) {
@@ -259,7 +312,6 @@ object FamilySyncManager {
             }
             return@withContext try {
                 if (!ensureSignedIn(context)) return@withContext null
-                val familyCode = getFamilyCode(context)
                 val snap = FirebaseFirestore.getInstance()
                     .collection("families")
                     .document(familyCode)
@@ -277,8 +329,7 @@ object FamilySyncManager {
                 localFile.outputStream().use { out ->
                     for (doc in ordered) {
                         val b64 = doc.getString("data") ?: continue
-                        val bytes = Base64.decode(b64, Base64.NO_WRAP)
-                        out.write(bytes)
+                        out.write(Base64.decode(b64, Base64.NO_WRAP))
                     }
                 }
                 localFile.absolutePath
@@ -288,36 +339,30 @@ object FamilySyncManager {
             }
         }
 
-    /**
-     * Always-on real-time listener.
-     * Receives:
-     *   - onRecipesUpdated: list of Triple(recipe, audioChunkCount, addedBy)
-     *   - onRecipeRemoved: recipeId deleted by another family member (two-way delete!)
-     */
     fun startListening(
         context: Context,
         onRecipesUpdated: (List<Triple<Recipe, Int, String>>) -> Unit,
         onRecipeRemoved: (String) -> Unit = {},
+        onMembersUpdated: (List<String>) -> Unit = {},
         onError: (Exception) -> Unit = {}
     ) {
         stopListening()
-        if (!isFirebaseAvailable(context)) return
-
         val familyCode = getFamilyCode(context)
-        val db = FirebaseFirestore.getInstance()
+        if (familyCode.isBlank() || !isFirebaseAvailable(context)) return
 
-        listenerRegistration = db.collection("families")
+        val familyRef = FirebaseFirestore.getInstance()
+            .collection("families")
             .document(familyCode)
-            .collection("recipes")
+
+        recipesListener = familyRef.collection("recipes")
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.e(TAG, "Snapshot listener error", error)
+                    Log.e(TAG, "Recipes listener error", error)
                     onError(error)
                     return@addSnapshotListener
                 }
                 if (snapshot == null) return@addSnapshotListener
 
-                // Handle live deletions immediately
                 for (change in snapshot.documentChanges) {
                     if (change.type == DocumentChange.Type.REMOVED) {
                         val removedId = change.document.getString("id") ?: change.document.id
@@ -373,10 +418,23 @@ object FamilySyncManager {
                 }
                 onRecipesUpdated(parsed)
             }
+
+        membersListener = familyRef.collection("members")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                val names = snapshot.documents
+                    .mapNotNull { it.getString("name")?.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .sorted()
+                onMembersUpdated(names)
+            }
     }
 
     fun stopListening() {
-        listenerRegistration?.remove()
-        listenerRegistration = null
+        recipesListener?.remove()
+        recipesListener = null
+        membersListener?.remove()
+        membersListener = null
     }
 }

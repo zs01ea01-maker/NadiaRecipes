@@ -35,12 +35,13 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-configuration-cache
 
-      - name: Extract version and rename APK
+      - name: Extract version and prepare APKs
         id: ver
         run: |
-          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build/gradle.kts 2>/dev/null || grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n1)
+          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n1)
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           cp app/build/outputs/apk/debug/app-debug.apk "NadiaRecipes-v${VER}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "NadiaRecipes.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -54,5 +55,7 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           name: NadiaRecipes v${{ steps.ver.outputs.version }}
           body: ${{ github.event.head_commit.message }}
-          files: NadiaRecipes-v${{ steps.ver.outputs.version }}.apk
+          files: |
+            NadiaRecipes-v${{ steps.ver.outputs.version }}.apk
+            NadiaRecipes.apk
           make_latest: true
