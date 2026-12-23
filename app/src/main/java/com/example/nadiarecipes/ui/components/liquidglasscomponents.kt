@@ -454,17 +454,10 @@ fun LiquidGlassBottomBar(
     )
 
     val barFill = Brush.verticalGradient(
-        colors = if (c.isDark) {
-            listOf(
-                Color(0xF51A1F28),
-                Color(0xF012161D)
-            )
-        } else {
-            listOf(
-                c.glassSurfaceStrong.copy(alpha = 0.96f),
-                c.glassSurface.copy(alpha = 0.92f)
-            )
-        }
+        colors = listOf(
+            c.barBg,
+            c.barBg.copy(alpha = (c.barBg.alpha - 0.03f).coerceAtLeast(0.88f))
+        )
     )
 
     Box(
@@ -1037,22 +1030,7 @@ fun AuroraSoundRibbon(
         label = "ribbonPhase"
     )
 
-    val waveColors = if (c.isDark) {
-        listOf(
-            Color(0xFF4F87A8),
-            c.accent,
-            Color(0xFFF3E2C1),
-            c.accentDeep,
-            Color(0xFF5FA8A5)
-        )
-    } else {
-        listOf(
-            c.auroraColorA,
-            c.accent,
-            c.auroraColorC,
-            c.auroraColorB
-        )
-    }
+    val waveColors = c.ribbonColors
 
     Canvas(modifier = modifier) {
         val w = size.width

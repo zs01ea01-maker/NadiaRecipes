@@ -834,9 +834,11 @@ private fun SplashScreen() {
         LiquidGlassBackdrop(animated = true)
 
         val splashRes = when (c.mode) {
-            AppThemeMode.SUNSET -> R.drawable.splash_icon_sunset
-            AppThemeMode.PEARL -> R.drawable.splash_icon_light
-            AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_dark
+            AppThemeMode.SUNSET -> R.drawable.splash_icon_terracotta
+            AppThemeMode.PEARL -> R.drawable.splash_icon_sage
+            AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_espresso
+            AppThemeMode.LAVENDER -> R.drawable.splash_icon_lavender
+            AppThemeMode.EMERALD -> R.drawable.splash_icon_emerald
         }
 
         Column(
@@ -1259,37 +1261,52 @@ private fun MoreTab(
                                 Text(s.appIconAutoHint, fontSize = 12.sp, color = c.textMuted)
                             }
                         }
-                        // Sleek 3-theme pill selector: بحري / فاتح / غامق
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(c.accentSoft.copy(alpha = 0.7f))
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        // 5-theme selector with color swatches
+                        val themeOptions = listOf(
+                            Triple(AppThemeMode.SUNSET, s.themeTerracotta, Color(0xFFB85D3B)),
+                            Triple(AppThemeMode.PEARL, s.themeSage, Color(0xFF4F7A61)),
+                            Triple(AppThemeMode.OBSIDIAN, s.themeEspresso, Color(0xFFD49B6A)),
+                            Triple(AppThemeMode.LAVENDER, s.themeLavender, Color(0xFF7B5EA7)),
+                            Triple(AppThemeMode.EMERALD, s.themeEmerald, Color(0xFF2DC997))
+                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf(
-                                AppThemeMode.SUNSET to s.oceanThemeName,
-                                AppThemeMode.PEARL to s.lightMode,
-                                AppThemeMode.OBSIDIAN to s.darkMode
-                            ).forEach { (mode, label) ->
-                                val active = themeMode == mode
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(if (active) c.accent else Color.Transparent)
-                                        .clickable { onSelectThemeMode(mode) }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
+                            themeOptions.chunked(3).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (active) c.onAccent else c.textPrimary,
-                                        maxLines = 1
-                                    )
+                                    rowItems.forEach { (mode, label, swatchColor) ->
+                                        val active = themeMode == mode
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(if (active) c.accent else c.accentSoft.copy(alpha = 0.7f))
+                                                .clickable { onSelectThemeMode(mode) }
+                                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (active) c.onAccent else swatchColor)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = label,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (active) c.onAccent else c.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1571,9 +1588,16 @@ private fun switchLauncherIcon(context: Context, mode: AppThemeMode) {
     val pm = context.packageManager
     val pkg = context.packageName
     val aliases = mapOf(
-        AppThemeMode.SUNSET to ComponentName(pkg, "$pkg.MainActivitySunset"),
-        AppThemeMode.PEARL to ComponentName(pkg, "$pkg.MainActivityLight"),
-        AppThemeMode.OBSIDIAN to ComponentName(pkg, "$pkg.MainActivityDark")
+        AppThemeMode.SUNSET to ComponentName(pkg, "$pkg.MainActivityTerracotta"),
+        AppThemeMode.PEARL to ComponentName(pkg, "$pkg.MainActivitySage"),
+        AppThemeMode.OBSIDIAN to ComponentName(pkg, "$pkg.MainActivityEspresso"),
+        AppThemeMode.LAVENDER to ComponentName(pkg, "$pkg.MainActivityLavender"),
+        AppThemeMode.EMERALD to ComponentName(pkg, "$pkg.MainActivityEmerald")
+    )
+    val legacyAliases = listOf(
+        ComponentName(pkg, "$pkg.MainActivitySunset"),
+        ComponentName(pkg, "$pkg.MainActivityLight"),
+        ComponentName(pkg, "$pkg.MainActivityDark")
     )
     runCatching {
         aliases.forEach { (m, comp) ->
@@ -1583,6 +1607,13 @@ private fun switchLauncherIcon(context: Context, mode: AppThemeMode) {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             }
             pm.setComponentEnabledSetting(comp, state, PackageManager.DONT_KILL_APP)
+        }
+        legacyAliases.forEach { comp ->
+            pm.setComponentEnabledSetting(
+                comp,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
         }
     }
 }
