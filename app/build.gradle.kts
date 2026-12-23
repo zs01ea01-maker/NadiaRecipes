@@ -17,7 +17,7 @@ android {
         applicationId = "com.example.nadiarecipes"
         minSdk = 33
         targetSdk = 37
-        versionCode = 23
+        versionCode = 26
         versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
