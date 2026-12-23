@@ -48,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -94,10 +93,10 @@ fun LiquidGlassBackdrop(
         0.9f
     }
 
-    val aAlpha = ((if (c.isDark) 0.24f else 0.36f) * intensity).coerceIn(0f, 1f)
-    val bAlpha = ((if (c.isDark) 0.18f else 0.30f) * intensity).coerceIn(0f, 1f)
-    val cAlpha = ((if (c.isDark) 0.16f else 0.26f) * intensity).coerceIn(0f, 1f)
-    val dAlpha = ((if (c.isDark) 0.14f else 0.24f) * intensity).coerceIn(0f, 1f)
+    val aAlpha = ((if (c.isDark) 0.46f else 0.62f) * intensity).coerceIn(0f, 1f)
+    val bAlpha = ((if (c.isDark) 0.40f else 0.56f) * intensity).coerceIn(0f, 1f)
+    val cAlpha = ((if (c.isDark) 0.34f else 0.50f) * intensity).coerceIn(0f, 1f)
+    val dAlpha = ((if (c.isDark) 0.28f else 0.44f) * intensity).coerceIn(0f, 1f)
 
     Canvas(
         modifier = modifier
@@ -185,29 +184,26 @@ fun LiquidGlassSurface(
     val shape = RoundedCornerShape(cornerRadius)
     val fillBrush = Brush.verticalGradient(
         colors = if (strong) {
-            listOf(
-                c.glassSurfaceStrong,
-                c.glassSurfaceStrong.copy(alpha = (c.glassSurfaceStrong.alpha - 0.03f).coerceAtLeast(0.88f))
-            )
+            listOf(c.glassSurfaceStrong, c.glassSurfaceStrong.copy(alpha = (c.glassSurfaceStrong.alpha - 0.04f).coerceAtLeast(0.84f)))
         } else {
             listOf(
                 c.glassSurface,
-                c.glassSurface.copy(alpha = (c.glassSurface.alpha - 0.04f).coerceAtLeast(0.82f))
+                c.glassSurface.copy(alpha = (c.glassSurface.alpha - 0.05f).coerceAtLeast(0.78f))
             )
         }
     )
     val rimBrush = Brush.linearGradient(
         colors = if (c.isDark) {
             listOf(
-                c.glassBorderHighlight.copy(alpha = 0.24f),
+                c.glassBorderHighlight.copy(alpha = 0.22f),
                 c.glassBorder,
-                c.glassBorder.copy(alpha = 0.06f)
+                c.glassBorder.copy(alpha = 0.08f)
             )
         } else {
             listOf(
-                Color.White.copy(alpha = 0.72f),
+                Color.White.copy(alpha = 0.65f),
                 c.glassBorder,
-                c.glassBorder.copy(alpha = 0.06f)
+                c.glassBorder.copy(alpha = 0.08f)
             )
         }
     )
@@ -216,7 +212,7 @@ fun LiquidGlassSurface(
         modifier = modifier
             .clip(shape)
             .background(fillBrush, shape)
-            .border(width = 0.5.dp, brush = rimBrush, shape = shape),
+            .border(width = 0.6.dp, brush = rimBrush, shape = shape),
         content = content
     )
 }
@@ -359,42 +355,6 @@ fun NadiaPotLogo(
 }
 
 /**
- * Reusable circular frosted glass icon button (42.dp) matching all approved mockups.
- */
-@Composable
-fun FrostedCircularIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tint: Color = NadiaTheme.colors.textPrimary,
-    size: Dp = 42.dp,
-    iconSize: Dp = 20.dp
-) {
-    val haptics = LocalHapticFeedback.current
-    LiquidGlassSurface(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .clickable {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onClick()
-            },
-        cornerRadius = size / 2f,
-        strong = true
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(iconSize)
-            )
-        }
-    }
-}
-
-/**
  * Sleek circular Liquid Glass settings gear button for the top bar.
  */
 @Composable
@@ -403,12 +363,28 @@ fun GlassSettingsButton(
     modifier: Modifier = Modifier,
     contentDescription: String = "Settings"
 ) {
-    FrostedCircularIconButton(
-        icon = Icons.Filled.Settings,
-        contentDescription = contentDescription,
-        onClick = onClick,
+    val c = NadiaTheme.colors
+    val haptics = LocalHapticFeedback.current
+    LiquidGlassSurface(
         modifier = modifier
-    )
+            .size(48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
+        cornerRadius = 16.dp,
+        strong = true
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Filled.Settings,
+                contentDescription = contentDescription,
+                tint = c.textPrimary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
 }
 
 data class LiquidNavItem(
@@ -434,194 +410,172 @@ fun LiquidGlassBottomBar(
 ) {
     val c = NadiaTheme.colors
     val haptics = LocalHapticFeedback.current
-    val barShape = RoundedCornerShape(42.dp)
+    val barShape = RoundedCornerShape(28.dp)
     val selectedIndex = items.indexOfFirst { it.id == selectedId }
 
     val rimBrush = Brush.linearGradient(
         colors = if (c.isDark) {
             listOf(
-                c.glassBorderHighlight.copy(alpha = 0.22f),
-                c.glassBorder,
-                c.glassBorder.copy(alpha = 0.08f)
+                Color.White.copy(alpha = 0.14f),
+                c.accent.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.06f)
             )
         } else {
             listOf(
-                Color.White.copy(alpha = 0.72f),
-                c.glassBorder,
-                c.glassBorder.copy(alpha = 0.08f)
+                Color.White.copy(alpha = 0.65f),
+                c.accent.copy(alpha = 0.10f),
+                Color.White.copy(alpha = 0.45f)
             )
         }
     )
 
     val barFill = Brush.verticalGradient(
-        colors = listOf(
-            c.barBg,
-            c.barBg.copy(alpha = (c.barBg.alpha - 0.03f).coerceAtLeast(0.88f))
-        )
+        colors = if (c.isDark) {
+            listOf(c.surface.copy(alpha = 0.88f), c.background.copy(alpha = 0.92f))
+        } else {
+            listOf(Color.White.copy(alpha = 0.86f), c.background.copy(alpha = 0.88f))
+        }
+    )
+
+    val addButtonScale by animateFloatAsState(
+        targetValue = if (isAddSelected) 1.07f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "addScale"
+    )
+    val addGradientBrush = Brush.linearGradient(
+        colors = listOf(c.accent, c.accentDeep)
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
-        Box(
+        // Frosted 3-slot capsule bar (matches nadia_redesign_v2.html)
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(86.dp),
-            contentAlignment = Alignment.BottomCenter
+                .height(78.dp)
+                .clip(barShape)
+                .background(barFill, barShape)
+                .border(width = 0.6.dp, brush = rimBrush, shape = barShape)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
         ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(72.dp)
-                    .align(Alignment.BottomCenter)
-                    .shadow(
-                        elevation = if (c.isDark) 12.dp else 8.dp,
-                        shape = barShape,
-                        ambientColor = c.glassShadowTint,
-                        spotColor = c.glassShadowTint
-                    )
-                    .clip(barShape)
-                    .background(barFill, barShape)
-                    .border(width = 0.5.dp, brush = rimBrush, shape = barShape)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            ) {
-                val totalWidth = maxWidth
-                val centerGap = 78.dp
-                val sideSlotWidth = (totalWidth - centerGap) / 2f
+            val totalWidth = maxWidth
+            val centerGap = 80.dp
+            val sideSlotWidth = (totalWidth - centerGap) / 2f
 
-                val lensOffsetTarget: Dp = when (selectedIndex) {
-                    0 -> 0.dp
-                    1 -> sideSlotWidth + centerGap
-                    else -> 0.dp
-                }
-
-                val animatedOffset by animateDpAsState(
-                    targetValue = lensOffsetTarget,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
-                    label = "glassLensOffset"
-                )
-
-                val lensAlpha by animateFloatAsState(
-                    targetValue = if (isAddSelected || selectedIndex < 0) 0f else 1f,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "glassLensAlpha"
-                )
-
-                // Sliding translucent glass lens capsule (borderless)
-                if (lensAlpha > 0.01f) {
-                    val lensShape = RoundedCornerShape(32.dp)
-                    val lensBrush = Brush.verticalGradient(
-                        colors = if (c.isDark) {
-                            listOf(
-                                c.accent.copy(alpha = 0.16f * lensAlpha),
-                                c.accent.copy(alpha = 0.08f * lensAlpha)
-                            )
-                        } else {
-                            listOf(
-                                c.accentSoft.copy(alpha = 0.90f * lensAlpha),
-                                c.accentSoft.copy(alpha = 0.55f * lensAlpha)
-                            )
-                        }
-                    )
-                    Box(
-                        modifier = Modifier
-                            .offset(x = animatedOffset)
-                            .width(sideSlotWidth)
-                            .fillMaxHeight()
-                            .clip(lensShape)
-                            .background(lensBrush, lensShape)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items.getOrNull(0)?.let { item ->
-                        NavTabSlot(
-                            item = item,
-                            selected = !isAddSelected && selectedId == item.id,
-                            modifier = Modifier.width(sideSlotWidth),
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onItemSelected(item.id)
-                            }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(centerGap))
-
-                    items.getOrNull(1)?.let { item ->
-                        NavTabSlot(
-                            item = item,
-                            selected = !isAddSelected && selectedId == item.id,
-                            modifier = Modifier.width(sideSlotWidth),
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onItemSelected(item.id)
-                            }
-                        )
-                    }
-                }
+            val lensOffsetTarget: Dp = when (selectedIndex) {
+                0 -> 0.dp
+                1 -> sideSlotWidth + centerGap
+                else -> 0.dp
             }
 
-            // Elevated circular `+` button rising above the capsule (62.dp) with soft halo
-            val scale by animateFloatAsState(
-                targetValue = if (isAddSelected) 1.07f else 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium
-                ),
-                label = "addScale"
+            val animatedOffset by animateDpAsState(
+                targetValue = lensOffsetTarget,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                label = "glassLensOffset"
             )
-            val addBrush = Brush.verticalGradient(
-                colors = listOf(c.accent, c.accentDeep)
+
+            val lensAlpha by animateFloatAsState(
+                targetValue = if (isAddSelected || selectedIndex < 0) 0f else 1f,
+                animationSpec = tween(durationMillis = 180),
+                label = "glassLensAlpha"
             )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .size(62.dp)
-                    .scale(scale)
-                    .shadow(
-                        elevation = 10.dp,
-                        shape = CircleShape,
-                        ambientColor = c.accent.copy(alpha = if (c.isDark) 0.45f else 0.28f),
-                        spotColor = c.accent.copy(alpha = if (c.isDark) 0.50f else 0.32f)
-                    )
-                    .clip(CircleShape)
-                    .background(addBrush, CircleShape)
-                    .border(
-                        width = if (c.isDark) 0.5.dp else 1.5.dp,
-                        brush = Brush.verticalGradient(
-                            if (c.isDark) {
-                                listOf(Color.White.copy(alpha = 0.32f), Color.Transparent)
-                            } else {
-                                listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.45f))
-                            }
-                        ),
-                        shape = CircleShape
-                    )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
+
+            if (lensAlpha > 0.01f) {
+                val lensShape = RoundedCornerShape(22.dp)
+                val lensBrush = Brush.verticalGradient(
+                    colors = if (c.isDark) {
+                        listOf(
+                            Color.White.copy(alpha = 0.12f * lensAlpha),
+                            c.accent.copy(alpha = 0.12f * lensAlpha)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.90f * lensAlpha),
+                            c.accent.copy(alpha = 0.09f * lensAlpha)
+                        )
+                    }
+                )
+                Box(
+                    modifier = Modifier
+                        .offset(x = animatedOffset)
+                        .width(sideSlotWidth)
+                        .fillMaxHeight()
+                        .clip(lensShape)
+                        .background(lensBrush, lensShape)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.getOrNull(0)?.let { item ->
+                    NavTabSlot(
+                        item = item,
+                        selected = !isAddSelected && selectedId == item.id,
+                        modifier = Modifier.width(sideSlotWidth),
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onAddClick()
+                            onItemSelected(item.id)
                         }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = "إضافة",
-                    tint = c.onAccent,
-                    modifier = Modifier.size(30.dp)
-                )
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(centerGap))
+
+                items.getOrNull(1)?.let { item ->
+                    NavTabSlot(
+                        item = item,
+                        selected = !isAddSelected && selectedId == item.id,
+                        modifier = Modifier.width(sideSlotWidth),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onItemSelected(item.id)
+                        }
+                    )
+                }
             }
+        }
+
+        // Elevated circular gradient `+` button (floats outside capsule without clipping)
+        Box(
+            modifier = Modifier
+                .offset(y = (-18).dp)
+                .size(66.dp)
+                .scale(addButtonScale)
+                .clip(CircleShape)
+                .background(addGradientBrush, CircleShape)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.45f), Color.Transparent)
+                    ),
+                    shape = CircleShape
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onAddClick()
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = "إضافة",
+                tint = Color.White,
+                modifier = Modifier.size(32.dp)
+            )
         }
     }
 }
@@ -635,7 +589,7 @@ private fun NavTabSlot(
 ) {
     val c = NadiaTheme.colors
     val tint by animateColorAsState(
-        targetValue = if (selected) (if (c.isDark) c.accent else c.accentDeep) else c.textMuted,
+        targetValue = if (selected) c.textPrimary else c.textMuted,
         animationSpec = tween(durationMillis = 180),
         label = "navTint"
     )
@@ -662,14 +616,14 @@ private fun NavTabSlot(
             contentDescription = item.label,
             tint = tint,
             modifier = Modifier
-                .size(25.dp)
+                .size(27.dp)
                 .scale(iconScale)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = item.label,
             color = tint,
-            fontSize = 12.sp,
+            fontSize = 16.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             softWrap = false,
@@ -980,15 +934,28 @@ fun GlassNotificationButton(
     contentDescription: String = "Notifications"
 ) {
     val c = NadiaTheme.colors
-    Box(modifier = modifier.size(42.dp)) {
-        FrostedCircularIconButton(
-            icon = Icons.Filled.Notifications,
-            contentDescription = contentDescription,
-            onClick = onClick,
-            modifier = Modifier.fillMaxSize(),
-            size = 42.dp,
-            iconSize = 19.dp
-        )
+    val haptics = LocalHapticFeedback.current
+    Box(modifier = modifier.size(44.dp)) {
+        LiquidGlassSurface(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onClick()
+                },
+            cornerRadius = 22.dp,
+            strong = true
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.Notifications,
+                    contentDescription = contentDescription,
+                    tint = c.textPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
         if (hasUnread) {
             Box(
                 modifier = Modifier
@@ -996,7 +963,7 @@ fun GlassNotificationButton(
                     .padding(top = 7.dp, end = 7.dp)
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(c.accent)
+                    .background(c.accentDeep)
             )
         }
     }
@@ -1030,66 +997,45 @@ fun AuroraSoundRibbon(
         label = "ribbonPhase"
     )
 
-    val waveColors = c.ribbonColors
+    val waveColors = listOf(
+        c.auroraColorA,
+        c.accent,
+        c.auroraColorC,
+        c.auroraColorB
+    )
 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val cy = h / 2f
-        val maxHeight = h * (0.20f + 0.30f * smoothAmp)
+        val maxHeight = h * (0.14f + 0.34f * smoothAmp)
 
-        // Subtle luminous horizontal aura behind the ribbon
+        // Draw glowing soft horizontal aura behind the ribbon
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    c.accent.copy(alpha = if (isRecording && !isPaused) 0.28f else 0.14f),
+                    c.accent.copy(alpha = if (isRecording && !isPaused) 0.32f else 0.14f),
                     Color.Transparent
                 ),
                 center = Offset(w * 0.5f, cy),
-                radius = w * 0.44f * (0.85f + 0.25f * smoothAmp)
+                radius = w * 0.42f * (0.85f + 0.25f * smoothAmp)
             ),
-            radius = w * 0.44f * (0.85f + 0.25f * smoothAmp),
+            radius = w * 0.42f * (0.85f + 0.25f * smoothAmp),
             center = Offset(w * 0.5f, cy)
         )
 
-        // Soft translucent ribbon fill inside primary harmonic silhouette
-        val fillPath = androidx.compose.ui.graphics.Path()
-        val steps = 96
-        for (i in 0..steps) {
-            val t = i.toFloat() / steps
-            val x = t * w
-            val envelope = sin(t * PI).toFloat().let { it * it }
-            val y = cy - maxHeight * 0.85f * envelope
-            if (i == 0) fillPath.moveTo(x, y) else fillPath.lineTo(x, y)
-        }
-        for (i in steps downTo 0) {
-            val t = i.toFloat() / steps
-            val x = t * w
-            val envelope = sin(t * PI).toFloat().let { it * it }
-            val y = cy + maxHeight * 0.85f * envelope
-            fillPath.lineTo(x, y)
-        }
-        fillPath.close()
-        drawPath(
-            path = fillPath,
-            brush = Brush.horizontalGradient(
-                colors = waveColors.map { it.copy(alpha = if (c.isDark) 0.08f else 0.12f) }
-            )
-        )
-
-        // 7 delicate mirrored harmonic silk strands with tapered edges
+        // Draw 5 delicate mirrored harmonic silk strands with tapered edges
         val layers = listOf(
-            Triple(1.00f, 1.00f, 0.92f),
-            Triple(1.32f, 0.80f, 0.72f),
-            Triple(0.84f, 0.64f, 0.58f),
-            Triple(1.62f, 0.48f, 0.44f),
-            Triple(0.64f, 0.36f, 0.34f),
-            Triple(1.94f, 0.28f, 0.28f),
-            Triple(0.48f, 0.22f, 0.22f)
+            Triple(1.00f, 1.00f, 0.95f),
+            Triple(1.38f, 0.76f, 0.68f),
+            Triple(0.82f, 0.58f, 0.52f),
+            Triple(1.72f, 0.42f, 0.36f),
+            Triple(0.60f, 0.32f, 0.28f)
         )
+        val steps = 96
         layers.forEachIndexed { layerIdx, (freq, ampScale, alpha) ->
             val path = androidx.compose.ui.graphics.Path()
-            val phaseShift = phase + layerIdx * 0.95f
+            val phaseShift = phase + layerIdx * 1.15f
             val sign = if (layerIdx % 2 == 0) 1f else -1f
             for (i in 0..steps) {
                 val t = i.toFloat() / steps
@@ -1100,11 +1046,10 @@ fun AuroraSoundRibbon(
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             val strokeW = when (layerIdx) {
-                0 -> 2.8.dp
-                1 -> 2.1.dp
-                2 -> 1.7.dp
-                3 -> 1.4.dp
-                else -> 1.0.dp
+                0 -> 4.dp
+                1 -> 2.8.dp
+                2 -> 2.dp
+                else -> 1.4.dp
             }
             drawPath(
                 path = path,
@@ -1117,5 +1062,42 @@ fun AuroraSoundRibbon(
                 )
             )
         }
+    }
+}
+
+@Composable
+fun FrostedCircularIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = NadiaTheme.colors.textPrimary,
+    size: Dp = 42.dp,
+    iconSize: Dp = 20.dp
+) {
+    val c = NadiaTheme.colors
+    val haptics = LocalHapticFeedback.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(c.glassSurfaceStrong, CircleShape)
+            .border(width = 0.6.dp, color = c.glassBorder, shape = CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onClick()
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(iconSize)
+        )
     }
 }

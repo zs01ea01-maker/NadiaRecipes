@@ -43,6 +43,7 @@ object FamilySyncManager {
     private const val KEY_FAMILY_CODE = "family_code"
     private const val KEY_USER_NAME = "user_name"
     private const val KEY_ONBOARDED = "family_onboarded"
+    private const val KEY_USER_ROLE = "user_role"
 
     const val DIRECT_DOWNLOAD_URL =
         "https://github.com/zs01ea01-maker/NadiaRecipes/releases/latest/download/NadiaRecipes.apk"
@@ -90,6 +91,21 @@ object FamilySyncManager {
             .putString(KEY_USER_NAME, cleanName)
             .putString(KEY_FAMILY_CODE, cleanCode)
             .putBoolean(KEY_ONBOARDED, true)
+            .apply()
+    }
+
+    /** Family role chosen in the redesign v2 role screen: "mom", "dad", "sib" or "other". */
+    fun getUserRole(context: Context): String {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_USER_ROLE, "")
+            ?.trim()
+            .orEmpty()
+    }
+
+    fun setUserRole(context: Context, role: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_USER_ROLE, role.trim())
             .apply()
     }
 
@@ -145,6 +161,7 @@ object FamilySyncManager {
             .putBoolean(KEY_ONBOARDED, false)
             .remove(KEY_FAMILY_CODE)
             .remove(KEY_USER_NAME)
+            .remove(KEY_USER_ROLE)
             .apply()
     }
 

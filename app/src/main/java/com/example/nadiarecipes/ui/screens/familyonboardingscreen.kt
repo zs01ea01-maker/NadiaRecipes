@@ -3,9 +3,11 @@ import androidx.compose.ui.draw.clip
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,29 +75,27 @@ fun FamilyOnboardingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
+                .padding(horizontal = 22.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             val onboardingIconRes = when (c.mode) {
-                AppThemeMode.SUNSET -> R.drawable.splash_icon_terracotta
-                AppThemeMode.PEARL -> R.drawable.splash_icon_sage
+                AppThemeMode.PEARL -> R.drawable.splash_icon_terracotta
+                AppThemeMode.SUNSET -> R.drawable.splash_icon_sage
                 AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_espresso
-                AppThemeMode.LAVENDER -> R.drawable.splash_icon_lavender
-                AppThemeMode.EMERALD -> R.drawable.splash_icon_emerald
             }
             Image(
                 painter = painterResource(id = onboardingIconRes),
                 contentDescription = s.appName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(96.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .size(150.dp)
+                    .clip(RoundedCornerShape(44.dp))
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = s.appName,
-                fontSize = 28.sp,
+                fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
                 color = c.textPrimary
             )
@@ -116,13 +116,13 @@ fun FamilyOnboardingScreen(
                 ) {
                     Text(
                         text = "دخول العيلة",
-                        fontSize = 20.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = c.textPrimary
                     )
                     Text(
                         text = "أدخل بياناتك للانضمام لوصفات العيلة",
-                        fontSize = 13.sp,
+                        fontSize = 17.sp,
                         color = c.textSecondary,
                         textAlign = TextAlign.Center
                     )
@@ -213,8 +213,8 @@ fun FamilyOnboardingScreen(
                         enabled = !isLoading,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(26.dp),
+                            .height(60.dp),
+                        shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = c.accent,
                             contentColor = c.onAccent
@@ -229,7 +229,7 @@ fun FamilyOnboardingScreen(
                         } else {
                             Text(
                                 text = "دخول",
-                                fontSize = 16.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -256,4 +256,99 @@ fun shareFamilyInvite(context: Context, familyCode: String, userName: String) {
         putExtra(Intent.EXTRA_TEXT, text)
     }
     context.startActivity(Intent.createChooser(intent, "إرسال دعوة العيلة"))
+}
+/**
+ * Role selection — redesign v2 "انت مين؟" screen.
+ * Shown once after joining the family (and once for existing users who
+ * never picked a role). Picking "mom" unlocks the dedication on Home/More.
+ */
+@Composable
+fun RoleSelectionScreen(
+    onRoleSelected: (role: String) -> Unit
+) {
+    val c = NadiaTheme.colors
+    val s = LocalAppStrings.current
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LiquidGlassBackdrop(animated = true)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = s.roleTitle,
+                fontSize = 34.sp,
+                lineHeight = 42.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = c.textPrimary
+            )
+            Text(
+                text = s.roleSubtitle,
+                fontSize = 21.sp,
+                lineHeight = 32.sp,
+                color = c.textSecondary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            RoleOption(emoji = "👩‍🍳", title = s.roleMom, subtitle = s.roleMomSubtitle) {
+                onRoleSelected("mom")
+            }
+            RoleOption(emoji = "👨", title = s.roleDad, subtitle = "") {
+                onRoleSelected("dad")
+            }
+            RoleOption(emoji = "🧑", title = s.roleSiblings, subtitle = "") {
+                onRoleSelected("sib")
+            }
+            RoleOption(emoji = "👤", title = s.roleOther, subtitle = "") {
+                onRoleSelected("other")
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoleOption(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    val c = NadiaTheme.colors
+    LiquidGlassSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+        cornerRadius = 24.dp,
+        strong = true
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(text = emoji, fontSize = 30.sp)
+            Column {
+                Text(
+                    text = title,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = c.textPrimary
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 16.sp,
+                        color = c.textSecondary
+                    )
+                }
+            }
+        }
+    }
 }

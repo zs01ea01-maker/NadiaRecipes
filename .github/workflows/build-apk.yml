@@ -20,6 +20,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Recolor theme icons
+        run: |
+          pip install --quiet pillow
+          python3 tools/recolor_theme_icons.py
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 

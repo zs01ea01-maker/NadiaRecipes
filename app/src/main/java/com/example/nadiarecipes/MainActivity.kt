@@ -36,8 +36,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -77,6 +79,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
@@ -120,6 +123,7 @@ import com.example.nadiarecipes.data.DraftRecordingStore
 import com.example.nadiarecipes.data.sync.FamilyNotificationHelper
 import com.example.nadiarecipes.data.sync.FamilySyncManager
 import com.example.nadiarecipes.ui.screens.FamilyOnboardingScreen
+import com.example.nadiarecipes.ui.screens.RoleSelectionScreen
 import com.example.nadiarecipes.ui.screens.shareFamilyInvite
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Person
@@ -191,7 +195,7 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("nadia_prefs", Context.MODE_PRIVATE)
         setContent {
             var themeMode by remember {
-                mutableStateOf(AppThemeMode.fromKey(prefs.getString("theme_mode", "sunset")))
+                mutableStateOf(AppThemeMode.fromKey(prefs.getString("theme_mode", "lantern")))
             }
             var appLanguage by remember {
                 mutableStateOf(AppLanguage.fromCode(prefs.getString("language_code", "ar")))
@@ -316,8 +320,13 @@ private fun NadiaRecipesApp(
     }
 
     LaunchedEffect(Unit) {
-        delay(900L)
-        showSplash = false
+        // Returning users go straight in; first-time users tap "ابدأ" (redesign v2 splash)
+        if (FamilySyncManager.isOnboarded(rootContext) &&
+            FamilySyncManager.getUserRole(rootContext).isNotBlank()
+        ) {
+            delay(900L)
+            showSplash = false
+        }
     }
 
     // Single reliable timer coroutine
@@ -333,6 +342,7 @@ private fun NadiaRecipesApp(
     var familyCode by remember { mutableStateOf(FamilySyncManager.getFamilyCode(rootContext)) }
     val activeFamilyCode = remember(familyCode) { FamilySyncManager.sanitizeFamilyCode(familyCode) }
     var familyMembers by remember { mutableStateOf<List<String>>(emptyList()) }
+    var userRole by remember { mutableStateOf(FamilySyncManager.getUserRole(rootContext)) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
 
     // Query Room strictly by the normalized active familyCode (NEVER a hardcoded constant)
@@ -472,7 +482,10 @@ private fun NadiaRecipesApp(
 
     Crossfade(targetState = showSplash, label = "splash") { splash ->
         if (splash) {
-            SplashScreen()
+            SplashScreen(
+                showStartButton = !isOnboarded || userRole.isBlank(),
+                onStart = { showSplash = false }
+            )
         } else if (!isOnboarded) {
             FamilyOnboardingScreen(
                 onComplete = { enteredName, enteredCode ->
@@ -481,6 +494,13 @@ private fun NadiaRecipesApp(
                     familyCode = normalizedCode
                     isOnboarded = true
                     Toast.makeText(rootContext, "أهلاً يا $enteredName!", Toast.LENGTH_SHORT).show()
+                }
+            )
+        } else if (userRole.isBlank()) {
+            RoleSelectionScreen(
+                onRoleSelected = { role ->
+                    FamilySyncManager.setUserRole(rootContext, role)
+                    userRole = role
                 }
             )
         } else if (selectedRecipe != null) {
@@ -545,7 +565,12 @@ private fun NadiaRecipesApp(
                         familyMemberCount = familyMembers.size,
                         totalRecipeCount = allRecipes.size,
                         favoriteCount = allRecipes.count { it.isFavorite },
-                        hasUnreadNotifications = false
+                        hasUnreadNotifications = false,
+                        onViewAll = { currentTab = AppTab.RECIPES },
+                        onFavoriteToggle = { fav ->
+                            scope.launch { repository.updateRecipe(fav.copy(isFavorite = !fav.isFavorite)) }
+                        },
+                        isMom = userRole == "mom"
                     )
 
                     AppTab.RECIPES -> RecipesListTab(
@@ -555,7 +580,10 @@ private fun NadiaRecipesApp(
                         onRecipeClick = { selectedRecipe = it },
                         onOpenSettings = { currentTab = AppTab.MORE },
                         onOpenNotifications = { showNotificationsSheet = true },
-                        userName = userName
+                        userName = userName,
+                        onFavoriteToggle = { fav ->
+                            scope.launch { repository.updateRecipe(fav.copy(isFavorite = !fav.isFavorite)) }
+                        }
                     )
 
                     AppTab.ADD -> AddRecipeTab(
@@ -595,20 +623,18 @@ private fun NadiaRecipesApp(
                         }
                     )
 
-                    AppTab.FAVORITES -> MainScreenContent(
-                        filteredRecipes = filteredRecipes,
-                        searchQuery = searchQuery,
-                        onSearchChanged = { searchQuery = it },
-                        onNavigateToAdd = { currentTab = AppTab.ADD },
+                    AppTab.FAVORITES -> RecipesListTab(
+                        title = s.favoritesTitle,
+                        recipes = allRecipes.filter { it.isFavorite },
+                        emptyText = s.emptyFavorites,
                         onRecipeClick = { selectedRecipe = it },
-                        navigateBackToHome = { currentTab = AppTab.HOME },
                         onOpenSettings = { currentTab = AppTab.MORE },
                         onOpenNotifications = { showNotificationsSheet = true },
                         userName = userName,
-                        familyMemberCount = familyMembers.size,
-                        totalRecipeCount = allRecipes.size,
-                        favoriteCount = allRecipes.count { it.isFavorite },
-                        hasUnreadNotifications = false
+                        simpleList = true,
+                        onFavoriteToggle = { fav ->
+                            scope.launch { repository.updateRecipe(fav.copy(isFavorite = !fav.isFavorite)) }
+                        }
                     )
 
                     AppTab.MORE -> MoreTab(
@@ -636,6 +662,7 @@ private fun NadiaRecipesApp(
                                 familyMembers = emptyList()
                                 familyCode = ""
                                 userName = ""
+                                userRole = ""
                                 FamilySyncManager.signOut(rootContext)
                                 isOnboarded = false
                             }
@@ -646,7 +673,9 @@ private fun NadiaRecipesApp(
                                 Toast.makeText(rootContext, "تمت إزالة $memberName من العيلة", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        onBack = { currentTab = AppTab.HOME }
+                        onBack = { currentTab = AppTab.HOME },
+                        isMom = userRole == "mom",
+                        onOpenNotifications = { showNotificationsSheet = true }
                     )
                 }
 
@@ -684,8 +713,10 @@ private fun NadiaRecipesApp(
                     }
                 }
 
-                if (currentTab != AppTab.MORE) {
+                run {
                     val navItems = remember(s) {
+                        // Redesign v2: 3 slots only — Home, center +, Recipes.
+                        // Favorites live on Home; More lives behind the gear.
                         listOf(
                             LiquidNavItem(AppTab.HOME.name, s.tabHome, AppTab.HOME.icon),
                             LiquidNavItem(AppTab.RECIPES.name, s.tabRecipes, AppTab.RECIPES.icon)
@@ -745,10 +776,21 @@ private fun NadiaRecipesApp(
                                 },
                             cornerRadius = 18.dp
                         ) {
-                            Column(
+                            Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(17.dp))
+                                        .background(Brush.linearGradient(listOf(NadiaTheme.colors.accentSoft, NadiaTheme.colors.backgroundOrbSecondary))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(text = com.example.nadiarecipes.ui.screens.recipeEmoji(r.title), fontSize = 26.sp)
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = r.title,
                                     fontSize = 15.sp,
@@ -760,6 +802,7 @@ private fun NadiaRecipesApp(
                                     fontSize = 12.sp,
                                     color = NadiaTheme.colors.textMuted
                                 )
+                                }
                             }
                         }
                     }
@@ -813,7 +856,10 @@ private fun NadiaRecipesApp(
 }
 
 @Composable
-private fun SplashScreen() {
+private fun SplashScreen(
+    showStartButton: Boolean = false,
+    onStart: () -> Unit = {}
+) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
     val scale = remember { Animatable(0.84f) }
@@ -833,14 +879,6 @@ private fun SplashScreen() {
         // Smooth animated liquid-glass aurora backdrop on EVERY theme (Ocean / Light / Dark)
         LiquidGlassBackdrop(animated = true)
 
-        val splashRes = when (c.mode) {
-            AppThemeMode.SUNSET -> R.drawable.splash_icon_terracotta
-            AppThemeMode.PEARL -> R.drawable.splash_icon_sage
-            AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_espresso
-            AppThemeMode.LAVENDER -> R.drawable.splash_icon_lavender
-            AppThemeMode.EMERALD -> R.drawable.splash_icon_emerald
-        }
-
         Column(
             modifier = Modifier
                 .scale(scale.value)
@@ -848,41 +886,51 @@ private fun SplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.Canvas(modifier = Modifier.size(180.dp)) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                c.accent.copy(alpha = if (c.isDark) 0.24f else 0.18f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-                }
-                Image(
-                    painter = painterResource(id = splashRes),
-                    contentDescription = s.appName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(116.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                )
+            // Gradient pot tile (redesign v2 splash)
+            Box(
+                modifier = Modifier
+                    .size(150.dp)
+                    .clip(RoundedCornerShape(44.dp))
+                    .background(Brush.linearGradient(listOf(c.accent, c.accentDeep))),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "🍲", fontSize = 84.sp)
             }
             Text(
                 text = s.appName,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-                color = c.textPrimary,
-                letterSpacing = (-0.4).sp
+                fontSize = 34.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = c.textPrimary
             )
             Text(
                 text = s.splashSubtitle,
-                fontSize = 14.sp,
-                color = c.textSecondary
+                fontSize = 21.sp,
+                lineHeight = 32.sp,
+                color = c.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp)
             )
+            if (showStartButton) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Brush.linearGradient(listOf(c.accent, c.accentDeep)))
+                        .clickable(onClick = onStart)
+                        .padding(horizontal = 44.dp, vertical = 17.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = s.startButton,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = c.onAccent
+                    )
+                }
+            }
         }
 
-        CircularProgressIndicator(
+        if (!showStartButton) CircularProgressIndicator(
             color = c.accent,
             trackColor = c.accent.copy(alpha = 0.16f),
             strokeWidth = 2.2.dp,
@@ -976,7 +1024,9 @@ private fun RecipesListTab(
     onRecipeClick: (Recipe) -> Unit,
     onOpenSettings: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    userName: String = ""
+    userName: String = "",
+    simpleList: Boolean = false,
+    onFavoriteToggle: (Recipe) -> Unit = {}
 ) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
@@ -1004,8 +1054,8 @@ private fun RecipesListTab(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 128.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 128.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 Row(
@@ -1022,39 +1072,29 @@ private fun RecipesListTab(
                     ) {
                         Text(
                             text = title,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.4).sp,
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             color = c.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${recipes.size} ${s.recipesInBookFormat}",
-                            fontSize = 13.sp,
+                            fontSize = 17.sp,
                             color = c.textSecondary
                         )
                     }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GlassNotificationButton(
-                            onClick = onOpenNotifications,
-                            contentDescription = s.notificationsTitle
-                        )
-                        GlassSettingsButton(onClick = onOpenSettings)
-                    }
+                    GlassSettingsButton(onClick = onOpenSettings)
                 }
             }
 
             // Frosted Search Bar
-            item {
+            if (!simpleList) item {
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
-                    cornerRadius = 24.dp,
+                        .height(60.dp),
+                    cornerRadius = 999.dp,
                     strong = true
                 ) {
                     Row(
@@ -1067,7 +1107,7 @@ private fun RecipesListTab(
                             imageVector = Icons.Filled.Search,
                             contentDescription = null,
                             tint = c.textMuted,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Box(modifier = Modifier.weight(1f)) {
@@ -1075,7 +1115,7 @@ private fun RecipesListTab(
                                 Text(
                                     text = s.searchPlaceholder,
                                     color = c.textMuted,
-                                    fontSize = 15.sp
+                                    fontSize = 19.sp
                                 )
                             }
                             BasicTextField(
@@ -1084,7 +1124,7 @@ private fun RecipesListTab(
                                 singleLine = true,
                                 textStyle = TextStyle(
                                     color = c.textPrimary,
-                                    fontSize = 15.sp,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.Medium
                                 ),
                                 cursorBrush = SolidColor(c.accent),
@@ -1108,8 +1148,8 @@ private fun RecipesListTab(
                 }
             }
 
-            // Pill filter chips (الكل / المفضلة / بالصوت) — matches approved Recipes mockup
-            item {
+            // Pill filter chips (الكل / المفضلة / بالصوت)
+            if (!simpleList) item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1123,16 +1163,16 @@ private fun RecipesListTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(999.dp))
                                 .background(if (active) c.accent else c.glassSurface)
                                 .clickable { filter = chipFilter }
-                                .padding(vertical = 9.dp),
+                                .padding(vertical = 13.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = chipLabel,
                                 color = if (active) c.onAccent else c.textSecondary,
-                                fontSize = 13.sp,
+                                fontSize = 16.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1
                             )
@@ -1144,21 +1184,30 @@ private fun RecipesListTab(
             if (displayedRecipes.isEmpty()) {
                 item {
                     LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
-                        Text(
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 36.dp, horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(text = if (simpleList) "⭐" else "🔍", fontSize = 44.sp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
                             text = if (query.isNotBlank()) s.emptySearch
                             else if (filter == RecipeFilter.FAVORITES) s.emptyFavorites
                             else emptyText,
-                            fontSize = 14.sp,
-                            color = c.textSecondary,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp)
-                        )
+                            fontSize = 18.sp,
+                            color = c.textSecondary
+                            )
+                        }
                     }
                 }
             } else {
                 items(displayedRecipes, key = { it.id }) { recipe ->
                     RecipeCard(
                         recipe = recipe,
-                        onClick = { onRecipeClick(recipe) }
+                        onClick = { onRecipeClick(recipe) },
+                        onFavoriteToggle = onFavoriteToggle
                     )
                 }
             }
@@ -1176,16 +1225,19 @@ private fun ModePill(
     val c = NadiaTheme.colors
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (selected) c.accent else Color.Transparent)
+            .clip(RoundedCornerShape(999.dp))
+            .background(
+                if (selected) Brush.linearGradient(listOf(c.accent, c.accentDeep))
+                else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+            )
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 15.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = if (selected) c.onAccent else c.textSecondary
         )
     }
@@ -1204,12 +1256,22 @@ private fun MoreTab(
     familyMembers: List<String> = emptyList(),
     onSignOut: () -> Unit = {},
     onRemoveMember: (String) -> Unit = {},
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    isMom: Boolean = false,
+    onOpenNotifications: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
     var showLanguageSheet by remember { mutableStateOf(false) }
+    var showThemeSheet by remember { mutableStateOf(false) }
+    // Redesign v2: 3 themes only
+    val themeOptions = listOf(
+        Triple(AppThemeMode.OBSIDIAN, s.themeLantern, Color(0xFFF5B841)),
+        Triple(AppThemeMode.PEARL, s.themeSpice, Color(0xFFC2410C)),
+        Triple(AppThemeMode.SUNSET, s.themeAlexandria, Color(0xFF0E7490))
+    )
+    val currentThemeLabel = themeOptions.firstOrNull { it.first == themeMode }?.second ?: s.themeLantern
 
     Box(modifier = Modifier.fillMaxSize()) {
         LiquidGlassBackdrop()
@@ -1218,7 +1280,7 @@ private fun MoreTab(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 120.dp),
+                .padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -1233,8 +1295,8 @@ private fun MoreTab(
                 )
                 Text(
                     text = s.moreTitle,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     color = c.textPrimary
                 )
             }
@@ -1242,75 +1304,40 @@ private fun MoreTab(
             // Settings grouped glass panel (Appearance + Language)
             LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Column(
+                    // Appearance row — themes live in a bottom sheet, not inline
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable { showThemeSheet = true }
                             .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (themeMode.isDark) Icons.Filled.DarkMode else Icons.Filled.LightMode,
-                                contentDescription = null,
-                                tint = c.accentDeep,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(s.appearanceLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
-                                Text(s.appIconAutoHint, fontSize = 12.sp, color = c.textMuted)
-                            }
-                        }
-                        // 5-theme selector with color swatches
-                        val themeOptions = listOf(
-                            Triple(AppThemeMode.SUNSET, s.themeTerracotta, Color(0xFFB85D3B)),
-                            Triple(AppThemeMode.PEARL, s.themeSage, Color(0xFF4F7A61)),
-                            Triple(AppThemeMode.OBSIDIAN, s.themeEspresso, Color(0xFFD49B6A)),
-                            Triple(AppThemeMode.LAVENDER, s.themeLavender, Color(0xFF7B5EA7)),
-                            Triple(AppThemeMode.EMERALD, s.themeEmerald, Color(0xFF2DC997))
+                        Icon(
+                            imageVector = if (themeMode.isDark) Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                            contentDescription = null,
+                            tint = c.accentDeep,
+                            modifier = Modifier.size(22.dp)
                         )
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            themeOptions.chunked(3).forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    rowItems.forEach { (mode, label, swatchColor) ->
-                                        val active = themeMode == mode
-                                        Row(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(if (active) c.accent else c.accentSoft.copy(alpha = 0.7f))
-                                                .clickable { onSelectThemeMode(mode) }
-                                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(10.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (active) c.onAccent else swatchColor)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = label,
-                                                fontSize = 12.sp,
-                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (active) c.onAccent else c.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.appearanceLabel, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.textPrimary)
+                            Text(currentThemeLabel, fontSize = 16.sp, color = c.textMuted)
                         }
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(c.accent)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = s.chooseThemeTitle,
+                            tint = c.textMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
+
 
                     HairlineDivider(modifier = Modifier.padding(horizontal = 18.dp))
 
@@ -1329,10 +1356,54 @@ private fun MoreTab(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(s.languageLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
-                            Text(currentLanguage.nativeName, fontSize = 13.sp, color = c.textMuted)
+                            Text(s.languageLabel, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.textPrimary)
+                            Text(currentLanguage.nativeName, fontSize = 16.sp, color = c.textMuted)
                         }
                     }
+
+                    HairlineDivider(modifier = Modifier.padding(horizontal = 18.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenNotifications() }
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Notifications,
+                            contentDescription = null,
+                            tint = c.accentDeep,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            s.notificationsTitle,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = c.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = s.notificationsTitle,
+                            tint = c.textMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            // Dedication — mom only (redesign v2)
+            if (isMom) {
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+                    Text(
+                        text = s.dedicationShort,
+                        fontSize = 19.sp,
+                        lineHeight = 30.sp,
+                        color = c.textPrimary,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)
+                    )
                 }
             }
 
@@ -1354,13 +1425,13 @@ private fun MoreTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (userName.isNotBlank()) "${s.greetingPrefix} $userName" else "حساب العيلة",
-                                fontSize = 17.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = c.textPrimary
                             )
                             Text(
                                 text = s.syncActiveSubtitle,
-                                fontSize = 12.sp,
+                                fontSize = 14.sp,
                                 color = c.textMuted
                             )
                         }
@@ -1376,7 +1447,7 @@ private fun MoreTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(s.familyCodeLabel, fontSize = 12.sp, color = c.textMuted)
+                            Text(s.familyCodeLabel, fontSize = 16.sp, color = c.textMuted)
                             Text(
                                 text = familyCode.ifBlank { "-" },
                                 fontSize = 20.sp,
@@ -1398,8 +1469,8 @@ private fun MoreTab(
                         onClick = { shareFamilyInvite(context, familyCode, userName) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(24.dp),
+                            .height(58.dp),
+                        shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = c.accent,
                             contentColor = c.onAccent
@@ -1407,7 +1478,7 @@ private fun MoreTab(
                     ) {
                         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(s.sendInviteButton, fontWeight = FontWeight.Bold)
+                        Text(s.sendInviteButton, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     }
 
                     if (familyMembers.isNotEmpty()) {
@@ -1415,7 +1486,7 @@ private fun MoreTab(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "${s.familyMembersTitle} (${familyMembers.size})",
-                                fontSize = 13.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = c.textSecondary
                             )
@@ -1527,6 +1598,81 @@ private fun MoreTab(
         }
     }
 
+    if (showThemeSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showThemeSheet = false },
+            containerColor = c.surface,
+            contentColor = c.textPrimary
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = s.chooseThemeTitle,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.textPrimary
+                )
+                Text(
+                    text = s.appIconAutoHint,
+                    fontSize = 12.sp,
+                    color = c.textMuted,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
+                )
+                themeOptions.forEachIndexed { idx, (mode, label, swatchColor) ->
+                    val active = themeMode == mode
+                    val secondaryColor = when (mode) {
+                        AppThemeMode.PEARL -> Color(0xFFE79A00)
+                        AppThemeMode.SUNSET -> Color(0xFFF27059)
+                        AppThemeMode.OBSIDIAN -> Color(0xFFD94F7A)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (active) c.accentSoft else Color.Transparent)
+                            .clickable {
+                                onSelectThemeMode(mode)
+                                showThemeSheet = false
+                            }
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Brush.horizontalGradient(listOf(swatchColor, secondaryColor)))
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = label,
+                            fontSize = 19.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = c.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (active) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = c.accentDeep,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    if (idx < themeOptions.lastIndex) {
+                        HairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+
     if (showLanguageSheet) {
         ModalBottomSheet(
             onDismissRequest = { showLanguageSheet = false },
@@ -1541,7 +1687,7 @@ private fun MoreTab(
             ) {
                 Text(
                     text = s.chooseLanguageTitle,
-                    fontSize = 18.sp,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     color = c.textPrimary,
                     modifier = Modifier.padding(bottom = 12.dp)
@@ -1560,7 +1706,7 @@ private fun MoreTab(
                     ) {
                         Text(
                             text = lang.nativeName,
-                            fontSize = 16.sp,
+                            fontSize = 19.sp,
                             fontWeight = if (lang == currentLanguage) FontWeight.Bold else FontWeight.Medium,
                             color = c.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -1588,17 +1734,11 @@ private fun switchLauncherIcon(context: Context, mode: AppThemeMode) {
     val pm = context.packageManager
     val pkg = context.packageName
     val aliases = mapOf(
-        AppThemeMode.SUNSET to ComponentName(pkg, "$pkg.MainActivityTerracotta"),
-        AppThemeMode.PEARL to ComponentName(pkg, "$pkg.MainActivitySage"),
-        AppThemeMode.OBSIDIAN to ComponentName(pkg, "$pkg.MainActivityEspresso"),
-        AppThemeMode.LAVENDER to ComponentName(pkg, "$pkg.MainActivityLavender"),
-        AppThemeMode.EMERALD to ComponentName(pkg, "$pkg.MainActivityEmerald")
+        AppThemeMode.SUNSET to ComponentName(pkg, "$pkg.MainActivitySunset"),
+        AppThemeMode.PEARL to ComponentName(pkg, "$pkg.MainActivityLight"),
+        AppThemeMode.OBSIDIAN to ComponentName(pkg, "$pkg.MainActivityDark")
     )
-    val legacyAliases = listOf(
-        ComponentName(pkg, "$pkg.MainActivitySunset"),
-        ComponentName(pkg, "$pkg.MainActivityLight"),
-        ComponentName(pkg, "$pkg.MainActivityDark")
-    )
+    val legacyAliases = emptyList<ComponentName>()
     runCatching {
         aliases.forEach { (m, comp) ->
             val state = if (m == mode) {
@@ -1809,19 +1949,28 @@ private fun AddRecipeTab(
                 .statusBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 110.dp),
+                .padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                s.addRecipeTitle,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = NadiaTheme.colors.textPrimary
-            )
+            Column {
+                Text(
+                    s.addRecipeTitle,
+                    fontSize = 34.sp,
+                    lineHeight = 42.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = NadiaTheme.colors.textPrimary
+                )
+                Text(
+                    text = s.addSubtitle,
+                    fontSize = 21.sp,
+                    lineHeight = 30.sp,
+                    color = NadiaTheme.colors.textSecondary
+                )
+            }
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(999.dp),
                 color = NadiaTheme.colors.glassSurface,
                 border = BorderStroke(0.6.dp, NadiaTheme.colors.glassBorder)
             ) {
@@ -1832,13 +1981,13 @@ private fun AddRecipeTab(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ModePill(
-                        label = s.voiceModeTab,
+                        label = "🎙️ " + s.voiceModeTab,
                         selected = isVoiceMode,
                         onClick = { isVoiceMode = true },
                         modifier = Modifier.weight(1f)
                     )
                     ModePill(
-                        label = s.writeModeTab,
+                        label = "✍️ " + s.writeModeTab,
                         selected = !isVoiceMode,
                         onClick = {
                             if (isVoiceMode) onPickNextMessage()
@@ -2053,35 +2202,98 @@ private fun AddRecipeTab(
                     )
                 }
 
-                Box(
-                    modifier = Modifier.fillMaxWidth()
+                LiquidGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 28.dp,
+                    strong = true
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 28.dp),
+                            .padding(horizontal = 18.dp, vertical = 26.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        val haptics = LocalHapticFeedback.current
+                        var amplitudes by remember { mutableStateOf(List(28) { 0.14f }) }
+                        LaunchedEffect(isRecording, isPaused) {
+                            if (isRecording && !isPaused) {
+                                while (true) {
+                                    val norm = (recorder.getMaxAmplitude() / 18000f).coerceIn(0.10f, 1f)
+                                    amplitudes = amplitudes.drop(1) + norm
+                                    delay(65)
+                                }
+                            } else {
+                                amplitudes = List(28) { index ->
+                                    0.25f + 0.55f * kotlin.math.abs(kotlin.math.sin(index * 1.7f))
+                                }
+                            }
+                        }
+                        fun toggleRecording() {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (!isAnalyzing) {
+                                if (isRecording && !isPaused) {
+                                    recorder.stopRecording(listener)
+                                } else if (!isRecording) {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECORD_AUDIO
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (hasDraft) {
+                                        showOverwriteDraftDialog = true
+                                    } else if (granted) {
+                                        stopDraftPlayback()
+                                        recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+                                    } else {
+                                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(130.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        if (isRecording && !isPaused) {
+                                            listOf(Color(0xFFFDA4AF), Color(0xFFDC2626))
+                                        } else {
+                                            listOf(NadiaTheme.colors.accentSecondary, NadiaTheme.colors.accent)
+                                        }
+                                    )
+                                )
+                                .border(4.dp, NadiaTheme.colors.glassBorder, CircleShape)
+                                .clickable(enabled = !isAnalyzing) { toggleRecording() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isRecording && !isPaused) Icons.Filled.Stop else Icons.Filled.Mic,
+                                contentDescription = if (isRecording) s.stopAndSaveButton else s.startRecordingButton,
+                                tint = Color.White,
+                                modifier = Modifier.size(58.dp)
+                            )
+                        }
+                        Text(
+                            String.format(Locale.getDefault(), "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60),
+                            fontSize = 42.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isRecording && !isPaused) NadiaTheme.colors.recordingRed else NadiaTheme.colors.textPrimary
+                        )
                         Text(
                             if (isRecording && !isPaused) s.recordingPromptActive
                             else if (isPaused) s.recordingPromptPaused
                             else s.recordingPromptIdle,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NadiaTheme.colors.textPrimary,
+                            fontSize = 19.sp,
+                            lineHeight = 28.sp,
+                            color = NadiaTheme.colors.textMuted,
                             textAlign = TextAlign.Center
                         )
-
-                        if (isRecording || isPaused) {
-                            Text(
-                                String.format(Locale.getDefault(), "%d:%02d", elapsedSeconds / 60, elapsedSeconds % 60),
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isPaused) NadiaTheme.colors.textSecondary else NadiaTheme.colors.recordingRed
-                            )
-                        }
-
+                        VoiceWaveform(
+                            amplitudes = amplitudes,
+                            color = NadiaTheme.colors.accent,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         if (isPaused) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -2100,7 +2312,7 @@ private fun AddRecipeTab(
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(999.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = NadiaTheme.colors.accent,
                                         contentColor = NadiaTheme.colors.onAccent
@@ -2114,7 +2326,7 @@ private fun AddRecipeTab(
                                         recorder.stopRecording(listener)
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(999.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = HeartRed)
                                 ) {
                                     Text("إيقاف", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -2127,78 +2339,34 @@ private fun AddRecipeTab(
                                         onResetTimer()
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(999.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = NeutralGray)
                                 ) {
                                     Text("إلغاء", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         } else {
-                            val haptics = LocalHapticFeedback.current
-                            var amplitudes by remember { mutableStateOf(List(22) { 0.14f }) }
-
-                            LaunchedEffect(isRecording, isPaused) {
-                                if (isRecording && !isPaused) {
-                                    while (true) {
-                                        val norm = (recorder.getMaxAmplitude() / 18000f).coerceIn(0.10f, 1f)
-                                        amplitudes = amplitudes.drop(1) + norm
-                                        delay(65)
-                                    }
-                                } else {
-                                    amplitudes = List(22) { 0.12f }
-                                }
-                            }
-
-                            val currentAmp = amplitudes.lastOrNull() ?: 0.12f
-                            AuroraSoundRibbon(
-                                isRecording = isRecording,
-                                isPaused = isPaused,
-                                amplitude = currentAmp,
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(168.dp)
-                            )
-                            Button(
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (!isAnalyzing) {
-                                        if (isRecording) {
-                                            recorder.stopRecording(listener)
-                                        } else {
-                                            val granted = ContextCompat.checkSelfPermission(
-                                                context,
-                                                Manifest.permission.RECORD_AUDIO
-                                            ) == PackageManager.PERMISSION_GRANTED
-                                            if (hasDraft) {
-                                                showOverwriteDraftDialog = true
-                                            } else if (granted) {
-                                                stopDraftPlayback()
-                                                recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+                                    .height(62.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            if (isRecording) {
+                                                listOf(Color(0xFFFDA4AF), Color(0xFFDC2626))
                                             } else {
-                                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                                listOf(NadiaTheme.colors.accent, NadiaTheme.colors.accentSecondary)
                                             }
-                                        }
-                                    }
-                                },
-                                enabled = !isAnalyzing,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(26.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isRecording) NadiaTheme.colors.recordingRed else NadiaTheme.colors.accent,
-                                    contentColor = if (isRecording) Color.White else NadiaTheme.colors.onAccent
-                                )
+                                        )
+                                    )
+                                    .clickable(enabled = !isAnalyzing) { toggleRecording() },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isRecording) s.stopAndSaveButton else s.startRecordingButton,
-                                    fontSize = 15.sp,
+                                    text = if (isRecording) s.stopAndSaveButton else s.organizeAndSaveButton,
+                                    color = if (isRecording) Color.White else NadiaTheme.colors.onAccent,
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -2208,8 +2376,8 @@ private fun AddRecipeTab(
             } else {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(26.dp),
-                    color = NadiaTheme.colors.glassSurface,
+                    shape = RoundedCornerShape(22.dp),
+                    color = NadiaTheme.colors.glassSurfaceStrong,
                     border = BorderStroke(0.6.dp, NadiaTheme.colors.glassBorder)
                 ) {
                     Column(
@@ -2228,8 +2396,13 @@ private fun AddRecipeTab(
                             value = freeText,
                             onValueChange = { freeText = it },
                             placeholder = {
-                                Text(s.writeRecipeHint, color = NadiaTheme.colors.textMuted)
+                                Text(s.writeRecipeHint, color = NadiaTheme.colors.textMuted, fontSize = 19.sp)
                             },
+                            textStyle = LocalTextStyle.current.copy(
+                                color = NadiaTheme.colors.textPrimary,
+                                fontSize = 19.sp,
+                                lineHeight = 30.sp
+                            ),
                             minLines = 8,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
@@ -2271,8 +2444,8 @@ private fun AddRecipeTab(
                             enabled = !isAnalyzing,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(26.dp),
+                                .height(62.dp),
+                            shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = NadiaTheme.colors.accent,
                                 contentColor = NadiaTheme.colors.onAccent
@@ -2280,7 +2453,7 @@ private fun AddRecipeTab(
                         ) {
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = NadiaTheme.colors.onAccent)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(s.organizeAndSaveButton, color = NadiaTheme.colors.onAccent, fontWeight = FontWeight.Bold)
+                            Text(s.organizeAndSaveButton, color = NadiaTheme.colors.onAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
