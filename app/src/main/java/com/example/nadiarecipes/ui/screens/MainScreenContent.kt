@@ -368,14 +368,13 @@ fun MainScreenContent(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(22.dp))
-                                        .background(c.accentSoft)
-                                        .border(0.75.dp, c.glassBorder, RoundedCornerShape(22.dp))
+                                        .background(c.accent)
                                         .clickable(onClick = onNavigateToAdd)
-                                        .padding(horizontal = 22.dp, vertical = 10.dp)
+                                        .padding(horizontal = 24.dp, vertical = 10.dp)
                                 ) {
                                     Text(
                                         text = s.tabAdd,
-                                        color = c.textPrimary,
+                                        color = c.onAccent,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )

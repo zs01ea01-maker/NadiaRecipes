@@ -4,9 +4,12 @@ import android.media.MediaPlayer
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -45,9 +48,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -66,6 +76,8 @@ import com.example.nadiarecipes.ui.theme.NadiaTheme
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.sin
 
 private val EmeraldDark: Color @Composable get() = NadiaTheme.colors.textPrimary
 private val EmeraldSecondary: Color @Composable get() = NadiaTheme.colors.textSecondary
@@ -193,6 +205,99 @@ private fun DetailGlassCard(
     }
 }
 
+@Composable
+private fun FrostedCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LiquidGlassSurface(
+        modifier = modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        cornerRadius = 20.dp,
+        strong = true
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun WaveformSeekBar(
+    progress: Float,
+    seed: Int,
+    activeColor: Color,
+    inactiveColor: Color,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val barCount = 44
+    val barHeights = remember(seed) {
+        List(barCount) { idx ->
+            val t = idx.toFloat() / (barCount - 1)
+            val env = sin(t * Math.PI).toFloat().coerceIn(0.28f, 1f)
+            val wave = abs(
+                sin(idx * 0.75 + seed * 0.13) * 0.52 +
+                    sin(idx * 1.65 + seed * 0.29) * 0.30 +
+                    sin(idx * 2.9 + seed * 0.07) * 0.18
+            ).toFloat()
+            (0.20f + 0.80f * wave * env).coerceIn(0.18f, 1f)
+        }
+    }
+    val layoutDirection = LocalLayoutDirection.current
+    val isRtl = layoutDirection == LayoutDirection.Rtl
+    val currentOnSeek by rememberUpdatedState(onSeek)
+    val clampedProgress = progress.coerceIn(0f, 1f)
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(28.dp)
+            .pointerInput(isRtl) {
+                detectTapGestures { offset ->
+                    val raw = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    currentOnSeek(if (isRtl) 1f - raw else raw)
+                }
+            }
+            .pointerInput(isRtl) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    val raw = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    currentOnSeek(if (isRtl) 1f - raw else raw)
+                }
+            }
+    ) {
+        val count = barHeights.size
+        val barWidth = 2.5.dp.toPx()
+        val gap = if (count > 1) (size.width - count * barWidth) / (count - 1) else 0f
+        val centerY = size.height / 2f
+
+        barHeights.forEachIndexed { idx, level ->
+            val fraction = if (count > 1) idx.toFloat() / (count - 1) else 0f
+            val visualIdx = if (isRtl) (count - 1 - idx) else idx
+            val x = visualIdx * (barWidth + gap)
+            val barH = (level * size.height * 0.88f).coerceAtLeast(4.dp.toPx())
+            val isActive = fraction <= clampedProgress
+            drawRoundRect(
+                color = if (isActive) activeColor else inactiveColor,
+                topLeft = Offset(x, centerY - barH / 2f),
+                size = Size(barWidth, barH),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecipeDetailScreen(
@@ -285,7 +390,7 @@ fun RecipeDetailScreen(
             } catch (_: Exception) {
                 break
             }
-            delay(300)
+            delay(120)
         }
     }
 
@@ -351,40 +456,46 @@ fun RecipeDetailScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = {
-                        Text(
-                            displayRecipe.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Bold,
-                            color = EmeraldDark
+                    title = {},
+                    navigationIcon = {
+                        FrostedCircleIconButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "رجوع",
+                            tint = EmeraldDark,
+                            onClick = onBack,
+                            modifier = Modifier.padding(start = 12.dp)
                         )
                     },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "رجوع",
-                                tint = EmeraldDark
-                            )
-                        }
-                    },
                     actions = {
-                        IconButton(onClick = { onFavoriteToggle(recipe) }) {
-                            Icon(
-                                if (recipe.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        Row(
+                            modifier = Modifier.padding(end = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FrostedCircleIconButton(
+                                icon = if (recipe.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                 contentDescription = "المفضلة",
-                                tint = if (recipe.isFavorite) HeartRed else EmeraldDark
+                                tint = if (recipe.isFavorite) HeartRed else EmeraldDark,
+                                onClick = { onFavoriteToggle(recipe) }
+                            )
+                            FrostedCircleIconButton(
+                                icon = Icons.Filled.Edit,
+                                contentDescription = "تعديل",
+                                tint = EmeraldDark,
+                                onClick = { showEditDialog = true }
+                            )
+                            FrostedCircleIconButton(
+                                icon = Icons.Filled.Delete,
+                                contentDescription = "حذف",
+                                tint = EmeraldDark,
+                                onClick = { showDeleteConfirm = true }
                             )
                         }
-                        IconButton(onClick = { showEditDialog = true }) {
-                            Icon(Icons.Filled.Edit, contentDescription = "تعديل", tint = EmeraldDark)
-                        }
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "حذف", tint = EmeraldDark)
-                        }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = NadiaTheme.colors.glassSurface.copy(alpha = 0.72f))
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    )
                 )
             }
         ) { innerPadding ->
@@ -497,7 +608,15 @@ fun RecipeDetailScreen(
                                 }
                             }
                             if (isPrepared && duration > 0) {
-                                Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(12.dp))
+                                WaveformSeekBar(
+                                    progress = (currentPosition.toFloat() / duration).coerceIn(0f, 1f),
+                                    seed = recipe.id.hashCode(),
+                                    activeColor = EmeraldButton,
+                                    inactiveColor = EmeraldButton.copy(alpha = 0.22f),
+                                    onSeek = ::seekTo
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
@@ -505,15 +624,6 @@ fun RecipeDetailScreen(
                                     Text(formatTime(currentPosition), fontSize = 11.sp, color = EmeraldSecondary)
                                     Text(formatTime(duration), fontSize = 11.sp, color = EmeraldSecondary)
                                 }
-                                Slider(
-                                    value = (currentPosition.toFloat() / duration).coerceIn(0f, 1f),
-                                    onValueChange = ::seekTo,
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = EmeraldButton,
-                                        activeTrackColor = EmeraldButton,
-                                        inactiveTrackColor = EmeraldButton.copy(alpha = 0.25f)
-                                    )
-                                )
                             }
                         }
                     }

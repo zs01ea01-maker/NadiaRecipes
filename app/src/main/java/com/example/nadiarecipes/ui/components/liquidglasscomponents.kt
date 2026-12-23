@@ -416,26 +416,30 @@ fun LiquidGlassBottomBar(
     val rimBrush = Brush.linearGradient(
         colors = if (c.isDark) {
             listOf(
-                Color.White.copy(alpha = 0.45f),
-                c.auroraColorA.copy(alpha = 0.35f),
-                Color.White.copy(alpha = 0.14f),
-                c.auroraColorB.copy(alpha = 0.30f)
+                c.glassBorderHighlight.copy(alpha = 0.22f),
+                c.glassBorder,
+                c.glassBorder.copy(alpha = 0.08f)
             )
         } else {
             listOf(
-                Color.White,
-                c.auroraColorA.copy(alpha = 0.35f),
-                Color.White.copy(alpha = 0.85f),
-                c.auroraColorB.copy(alpha = 0.30f)
+                Color.White.copy(alpha = 0.72f),
+                c.glassBorder,
+                c.glassBorder.copy(alpha = 0.08f)
             )
         }
     )
 
     val barFill = Brush.verticalGradient(
         colors = if (c.isDark) {
-            listOf(Color(0xA6231C1E), Color(0x8C171214))
+            listOf(
+                c.glassSurfaceStrong.copy(alpha = 0.94f),
+                c.glassSurface.copy(alpha = 0.90f)
+            )
         } else {
-            listOf(Color(0xCCFFFFFF), Color(0xB3F1F8F5))
+            listOf(
+                c.glassSurfaceStrong.copy(alpha = 0.94f),
+                c.glassSurface.copy(alpha = 0.88f)
+            )
         }
     )
 
@@ -444,156 +448,149 @@ fun LiquidGlassBottomBar(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 24.dp, vertical = 14.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.BottomCenter
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(74.dp)
-                .clip(barShape)
-                .background(barFill, barShape)
-                .border(width = 1.dp, brush = rimBrush, shape = barShape)
-                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .height(86.dp),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            val totalWidth = maxWidth
-            val centerGap = 72.dp
-            val sideSlotWidth = (totalWidth - centerGap) / 2f
-
-            val lensOffsetTarget: Dp = when (selectedIndex) {
-                0 -> 0.dp
-                1 -> sideSlotWidth + centerGap
-                else -> 0.dp
-            }
-
-            val animatedOffset by animateDpAsState(
-                targetValue = lensOffsetTarget,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
-                label = "glassLensOffset"
-            )
-
-            val lensAlpha by animateFloatAsState(
-                targetValue = if (isAddSelected || selectedIndex < 0) 0f else 1f,
-                animationSpec = tween(durationMillis = 180),
-                label = "glassLensAlpha"
-            )
-
-            // Sliding translucent glass lens capsule
-            if (lensAlpha > 0.01f) {
-                val lensShape = RoundedCornerShape(34.dp)
-                val lensBrush = Brush.verticalGradient(
-                    colors = if (c.isDark) {
-                        listOf(
-                            Color.White.copy(alpha = 0.18f * lensAlpha),
-                            c.accent.copy(alpha = 0.16f * lensAlpha)
-                        )
-                    } else {
-                        listOf(
-                            Color.White.copy(alpha = 0.92f * lensAlpha),
-                            Color(0xFFE6F2ED).copy(alpha = 0.80f * lensAlpha)
-                        )
-                    }
-                )
-                val lensRim = Brush.verticalGradient(
-                    colors = if (c.isDark) {
-                        listOf(
-                            Color.White.copy(alpha = 0.45f * lensAlpha),
-                            c.auroraColorA.copy(alpha = 0.30f * lensAlpha)
-                        )
-                    } else {
-                        listOf(
-                            Color.White.copy(alpha = lensAlpha),
-                            c.accent.copy(alpha = 0.40f * lensAlpha)
-                        )
-                    }
-                )
-                Box(
-                    modifier = Modifier
-                        .offset(x = animatedOffset)
-                        .width(sideSlotWidth)
-                        .fillMaxHeight()
-                        .clip(lensShape)
-                        .background(lensBrush, lensShape)
-                        .border(width = 1.dp, brush = lensRim, shape = lensShape)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp)
+                    .align(Alignment.BottomCenter)
+                    .clip(barShape)
+                    .background(barFill, barShape)
+                    .border(width = 0.5.dp, brush = rimBrush, shape = barShape)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                items.getOrNull(0)?.let { item ->
-                    NavTabSlot(
-                        item = item,
-                        selected = !isAddSelected && selectedId == item.id,
-                        modifier = Modifier.width(sideSlotWidth),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onItemSelected(item.id)
-                        }
-                    )
+                val totalWidth = maxWidth
+                val centerGap = 76.dp
+                val sideSlotWidth = (totalWidth - centerGap) / 2f
+
+                val lensOffsetTarget: Dp = when (selectedIndex) {
+                    0 -> 0.dp
+                    1 -> sideSlotWidth + centerGap
+                    else -> 0.dp
                 }
 
-                // Centered Soft Sage circular `+` button
-                Box(
-                    modifier = Modifier
-                        .width(centerGap)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val scale by animateFloatAsState(
-                        targetValue = if (isAddSelected) 1.09f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        ),
-                        label = "addScale"
-                    )
-                    val sageBrush = Brush.verticalGradient(
-                        colors = listOf(c.accent, c.accentDeep)
+                val animatedOffset by animateDpAsState(
+                    targetValue = lensOffsetTarget,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                    label = "glassLensOffset"
+                )
+
+                val lensAlpha by animateFloatAsState(
+                    targetValue = if (isAddSelected || selectedIndex < 0) 0f else 1f,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "glassLensAlpha"
+                )
+
+                // Sliding translucent glass lens capsule (borderless)
+                if (lensAlpha > 0.01f) {
+                    val lensShape = RoundedCornerShape(34.dp)
+                    val lensBrush = Brush.verticalGradient(
+                        colors = if (c.isDark) {
+                            listOf(
+                                Color.White.copy(alpha = 0.14f * lensAlpha),
+                                c.accent.copy(alpha = 0.14f * lensAlpha)
+                            )
+                        } else {
+                            listOf(
+                                Color.White.copy(alpha = 0.95f * lensAlpha),
+                                c.background.copy(alpha = 0.72f * lensAlpha)
+                            )
+                        }
                     )
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
-                            .scale(scale)
-                            .clip(CircleShape)
-                            .background(sageBrush, CircleShape)
-                            .border(
-                                width = 1.dp,
-                                brush = Brush.verticalGradient(
-                                    listOf(Color.White.copy(alpha = 0.72f), Color.Transparent)
-                                ),
-                                shape = CircleShape
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onAddClick()
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = "إضافة",
-                            tint = Color.White,
-                            modifier = Modifier.size(30.dp)
+                            .offset(x = animatedOffset)
+                            .width(sideSlotWidth)
+                            .fillMaxHeight()
+                            .clip(lensShape)
+                            .background(lensBrush, lensShape)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.getOrNull(0)?.let { item ->
+                        NavTabSlot(
+                            item = item,
+                            selected = !isAddSelected && selectedId == item.id,
+                            modifier = Modifier.width(sideSlotWidth),
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onItemSelected(item.id)
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(centerGap))
+
+                    items.getOrNull(1)?.let { item ->
+                        NavTabSlot(
+                            item = item,
+                            selected = !isAddSelected && selectedId == item.id,
+                            modifier = Modifier.width(sideSlotWidth),
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onItemSelected(item.id)
+                            }
                         )
                     }
                 }
+            }
 
-                items.getOrNull(1)?.let { item ->
-                    NavTabSlot(
-                        item = item,
-                        selected = !isAddSelected && selectedId == item.id,
-                        modifier = Modifier.width(sideSlotWidth),
+            // Elevated circular `+` button rising above the capsule (62.dp)
+            val scale by animateFloatAsState(
+                targetValue = if (isAddSelected) 1.08f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "addScale"
+            )
+            val addBrush = Brush.verticalGradient(
+                colors = listOf(c.accent, c.accentDeep)
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .size(62.dp)
+                    .scale(scale)
+                    .clip(CircleShape)
+                    .background(addBrush, CircleShape)
+                    .border(
+                        width = 0.5.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (c.isDark) 0.35f else 0.55f),
+                                Color.Transparent
+                            )
+                        ),
+                        shape = CircleShape
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onItemSelected(item.id)
+                            onAddClick()
                         }
-                    )
-                }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "إضافة",
+                    tint = c.onAccent,
+                    modifier = Modifier.size(30.dp)
+                )
             }
         }
     }
