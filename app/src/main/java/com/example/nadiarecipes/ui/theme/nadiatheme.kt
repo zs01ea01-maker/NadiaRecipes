@@ -17,27 +17,27 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 enum class AppThemeMode(val key: String) {
-    /** Internal enum name kept as SUNSET for backward compatibility; now renders "فخار وكتان" (Terracotta & Linen). */
-    SUNSET("terracotta"),
-    /** Internal enum name kept as PEARL for backward compatibility; now renders "زيتون ومريمية" (Olive & Sage). */
-    PEARL("sage"),
-    /** Internal enum name kept as OBSIDIAN for backward compatibility; now renders "قهوة ونحاس" (Espresso & Copper). */
-    OBSIDIAN("espresso"),
-    /** "لافندر وبورسلين" (Lavender & Porcelain). */
-    LAVENDER("lavender"),
-    /** "زمرد ليلي" (Midnight Emerald). */
-    EMERALD("emerald");
+    /** "سوق التوابل" (Spice Market) — saffron, paprika and turmeric on warm cream. */
+    SPICE("spice"),
+    /** "شرفة إسكندرية" (Alexandria Balcony) — sea breeze teal with coral and sand. */
+    ALEXANDRIA("alexandria"),
+    /** "فانوس السطوح" (Rooftop Lantern) — deep violet night lit by lantern gold. */
+    LANTERN("lantern"),
+    /** "ياسمين الصبح" (Morning Jasmine) — soft rose, leaf green and butter cream. */
+    JASMINE("jasmine"),
+    /** "خزف الفيوم الأزرق" (Fayoum Blue Pottery) — cobalt and turquoise glaze on sandy clay. */
+    FAYOUM("fayoum");
 
-    val isDark: Boolean get() = this == OBSIDIAN || this == EMERALD
+    val isDark: Boolean get() = this == LANTERN
 
     companion object {
         fun fromKey(key: String?): AppThemeMode = when (key?.lowercase()) {
-            "terracotta", "ocean", "sunset" -> SUNSET
-            "sage", "light", "pearl" -> PEARL
-            "espresso", "dark", "obsidian" -> OBSIDIAN
-            "lavender", "lilac" -> LAVENDER
-            "emerald", "midnight" -> EMERALD
-            else -> SUNSET
+            "spice", "terracotta", "ocean", "sunset" -> SPICE
+            "alexandria", "sage", "pearl" -> ALEXANDRIA
+            "lantern", "espresso", "dark", "obsidian", "emerald", "midnight" -> LANTERN
+            "jasmine", "lavender", "lilac", "light" -> JASMINE
+            "fayoum" -> FAYOUM
+            else -> SPICE
         }
     }
 }
@@ -81,246 +81,251 @@ data class NadiaColors(
 )
 
 /**
- * 1. فخار وكتان (Terracotta & Linen) — Default warm clay & linen parchment theme.
+ * 1. سوق التوابل (Spice Market) — saffron, paprika and turmeric on warm cream.
  */
-val TerracottaLinenColors = NadiaColors(
-    mode = AppThemeMode.SUNSET,
+val SpiceMarketColors = NadiaColors(
+    mode = AppThemeMode.SPICE,
     isDark = false,
-    background = Color(0xFFF6EFE6),
-    backgroundOrbPrimary = Color(0xFFD6865C),
-    backgroundOrbSecondary = Color(0xFFE8C688),
-    auroraColorA = Color(0xFFD6865C),
-    auroraColorB = Color(0xFFE8C688),
-    auroraColorC = Color(0xFFE6B08E),
-    auroraColorD = Color(0xFFF2DFC4),
-    surface = Color(0xFFFFFBF6),
-    glassSurface = Color(0xE6FFFBF6),        // 90% warm linen frosted card
-    glassSurfaceStrong = Color(0xF5FFFCF8),  // 96% elevated warm linen card
-    glassCapsuleActive = Color(0x21B85D3B),
-    glassBorder = Color(0x24784A2E),         // 14% subtle warm cocoa hairline
+    background = Color(0xFFFFF3DF),
+    backgroundOrbPrimary = Color(0xFFF6B73C),
+    backgroundOrbSecondary = Color(0xFFF08A5D),
+    auroraColorA = Color(0xFFF6B73C),
+    auroraColorB = Color(0xFFF08A5D),
+    auroraColorC = Color(0xFFE79A00),
+    auroraColorD = Color(0xFFFBE3C2),
+    surface = Color(0xFFFFFCF6),
+    glassSurface = Color(0xE6FFFCF6),
+    glassSurfaceStrong = Color(0xF5FFFEFA),
+    glassCapsuleActive = Color(0x21C2410C),
+    glassBorder = Color(0x249A3412),
     glassBorderHighlight = Color(0xB3FFFFFF),
     glassShadowTint = Color(0x16522C18),
-    barBg = Color(0xF2FFFBF6),
-    accent = Color(0xFFB85D3B),
-    accentDeep = Color(0xFF96472A),
-    accentSoft = Color(0x21B85D3B),
-    accentSecondary = Color(0xFFC88B3E),
-    onAccent = Color(0xFFFFFFFF),
-    textPrimary = Color(0xFF2A1E17),
-    textSecondary = Color(0xFF6B5548),
-    textMuted = Color(0xFF947D6E),
-    divider = Color(0x24784A2E),
-    heartRed = Color(0xFFC94B43),
-    recordingRed = Color(0xFFC94B43),
-    recordingRedSoft = Color(0x20C94B43),
-    orbCoreLight = Color(0xFFF0C6A6),
-    orbCoreDeep = Color(0xFF96472A),
-    orbRingA = Color(0xFFD6865C),
-    orbRingB = Color(0xFFC88B3E),
+    barBg = Color(0xF2FFF8EC),
+    accent = Color(0xFFC2410C),
+    accentDeep = Color(0xFF9A3412),
+    accentSoft = Color(0x21C2410C),
+    accentSecondary = Color(0xFFE79A00),
+    onAccent = Color(0xFFFFF8EC),
+    textPrimary = Color(0xFF3A1D10),
+    textSecondary = Color(0xFF7A4A2E),
+    textMuted = Color(0xFFA07A5A),
+    divider = Color(0x249A3412),
+    heartRed = Color(0xFFD63A2F),
+    recordingRed = Color(0xFFD63A2F),
+    recordingRedSoft = Color(0x20D63A2F),
+    orbCoreLight = Color(0xFFFBD9A7),
+    orbCoreDeep = Color(0xFF9A3412),
+    orbRingA = Color(0xFFC2410C),
+    orbRingB = Color(0xFFE79A00),
     ribbonColors = listOf(
-        Color(0xFFB85D3B),
-        Color(0xFFC88B3E),
-        Color(0xFFE3B878),
-        Color(0xFF8F5B42),
-        Color(0xFFD88D68)
+        Color(0xFFC2410C),
+        Color(0xFFE79A00),
+        Color(0xFFF6B73C),
+        Color(0xFFD63A2F),
+        Color(0xFFF08A5D)
     )
 )
 
 /**
- * 2. زيتون ومريمية (Olive & Sage) — Fresh herbs & natural olive wood with brushed brass.
+ * 2. شرفة إسكندرية (Alexandria Balcony) — sea-breeze teal with coral and sand.
  */
-val OliveSageColors = NadiaColors(
-    mode = AppThemeMode.PEARL,
+val AlexandriaBalconyColors = NadiaColors(
+    mode = AppThemeMode.ALEXANDRIA,
     isDark = false,
-    background = Color(0xFFEDF2E8),
-    backgroundOrbPrimary = Color(0xFF7EA076),
-    backgroundOrbSecondary = Color(0xFFDAC898),
-    auroraColorA = Color(0xFF7EA076),
-    auroraColorB = Color(0xFFDAC898),
-    auroraColorC = Color(0xFF9EC2A8),
-    auroraColorD = Color(0xFFE5DFC9),
-    surface = Color(0xFFFAFCF8),
-    glassSurface = Color(0xE6FAFCF8),        // 90% alabaster-sage frosted card
-    glassSurfaceStrong = Color(0xF5FCFDFA),  // 96% elevated sage card
-    glassCapsuleActive = Color(0x21445E43),
-    glassBorder = Color(0x21384E36),         // 13% subtle olive hairline
-    glassBorderHighlight = Color(0xB3FFFFFF),
-    glassShadowTint = Color(0x14263825),
-    barBg = Color(0xF2FBFDF9),
-    accent = Color(0xFF445E43),
-    accentDeep = Color(0xFF334832),
-    accentSoft = Color(0x21445E43),
-    accentSecondary = Color(0xFFB4975C),
-    onAccent = Color(0xFFFFFFFF),
-    textPrimary = Color(0xFF1E271E),
-    textSecondary = Color(0xFF50604F),
-    textMuted = Color(0xFF788877),
-    divider = Color(0x21384E36),
-    heartRed = Color(0xFFC95452),
-    recordingRed = Color(0xFFC95452),
-    recordingRedSoft = Color(0x20C95452),
-    orbCoreLight = Color(0xFFBFD4BC),
-    orbCoreDeep = Color(0xFF334832),
-    orbRingA = Color(0xFF7BA076),
-    orbRingB = Color(0xFFB4975C),
-    ribbonColors = listOf(
-        Color(0xFF445E43),
-        Color(0xFF7BA076),
-        Color(0xFFB4975C),
-        Color(0xFF9EC2A8),
-        Color(0xFF5E7C5C)
-    )
-)
-
-/**
- * 3. قهوة ونحاس (Espresso & Copper) — Cozy dark roasted coffee & brushed copper.
- */
-val EspressoCopperColors = NadiaColors(
-    mode = AppThemeMode.OBSIDIAN,
-    isDark = true,
-    background = Color(0xFF110D0B),
-    backgroundOrbPrimary = Color(0xFFD98B5A),
-    backgroundOrbSecondary = Color(0xFF824E34),
-    auroraColorA = Color(0xFFD98B5A),
-    auroraColorB = Color(0xFF824E34),
-    auroraColorC = Color(0xFF593828),
-    auroraColorD = Color(0xFF3F4E59),
-    surface = Color(0xFF1D1714),
-    glassSurface = Color(0xEB1D1714),        // 92% smoked walnut card
-    glassSurfaceStrong = Color(0xF5241D19),  // 96% elevated smoked walnut
-    glassCapsuleActive = Color(0x2BD98B5A),
-    glassBorder = Color(0x1CFFE0C4),         // 11% soft warm bronze hairline
-    glassBorderHighlight = Color(0x30FFE0C4),
-    glassShadowTint = Color(0x6B000000),
-    barBg = Color(0xF217120F),
-    accent = Color(0xFFD98B5A),
-    accentDeep = Color(0xFFBC7143),
-    accentSoft = Color(0x2BD98B5A),
-    accentSecondary = Color(0xFFF0C9A4),
-    onAccent = Color(0xFF180E08),
-    textPrimary = Color(0xFFF6EDE4),
-    textSecondary = Color(0xFFC2B0A1),
-    textMuted = Color(0xFF8B796B),
-    divider = Color(0x1CFFE0C4),
-    heartRed = Color(0xFFE86A60),
-    recordingRed = Color(0xFFE86A60),
-    recordingRedSoft = Color(0x28E86A60),
-    orbCoreLight = Color(0xFFF5D3B3),
-    orbCoreDeep = Color(0xFFBC7143),
-    orbRingA = Color(0xFFD98B5A),
-    orbRingB = Color(0xFFF0C9A4),
-    ribbonColors = listOf(
-        Color(0xFFD98B5A),
-        Color(0xFFF0C9A4),
-        Color(0xFF7E96A8),
-        Color(0xFFBC7143),
-        Color(0xFFFFE2C7)
-    )
-)
-
-/**
- * 4. لافندر وبورسلين (Lavender & Porcelain) — Airy editorial pastel with rose-gold shimmer.
- */
-val LavenderPorcelainColors = NadiaColors(
-    mode = AppThemeMode.LAVENDER,
-    isDark = false,
-    background = Color(0xFFF3F0F8),
-    backgroundOrbPrimary = Color(0xFF9A84CE),
-    backgroundOrbSecondary = Color(0xFFD89EAE),
-    auroraColorA = Color(0xFF9A84CE),
-    auroraColorB = Color(0xFFD89EAE),
-    auroraColorC = Color(0xFFB7CAE0),
-    auroraColorD = Color(0xFFE4D8F2),
+    background = Color(0xFFEAF6F7),
+    backgroundOrbPrimary = Color(0xFF7DD3E0),
+    backgroundOrbSecondary = Color(0xFFF6C39A),
+    auroraColorA = Color(0xFF7DD3E0),
+    auroraColorB = Color(0xFFF6C39A),
+    auroraColorC = Color(0xFFF27059),
+    auroraColorD = Color(0xFFD7EEF0),
     surface = Color(0xFFFFFFFF),
-    glassSurface = Color(0xE6FFFFFF),        // 90% porcelain frosted card
-    glassSurfaceStrong = Color(0xF5FFFFFF),  // 96% elevated porcelain card
-    glassCapsuleActive = Color(0x1F5C477D),
-    glassBorder = Color(0x1F543E76),         // 12% whisper plum hairline
+    glassSurface = Color(0xE6FFFFFF),
+    glassSurfaceStrong = Color(0xF5FFFFFF),
+    glassCapsuleActive = Color(0x210E7490),
+    glassBorder = Color(0x210E7490),
     glassBorderHighlight = Color(0xB3FFFFFF),
-    glassShadowTint = Color(0x1433224A),
-    barBg = Color(0xF2FDFCFF),
-    accent = Color(0xFF5C477D),
-    accentDeep = Color(0xFF483666),
-    accentSoft = Color(0x1F5C477D),
-    accentSecondary = Color(0xFFC88F9B),
+    glassShadowTint = Color(0x14104050),
+    barBg = Color(0xF2F7FDFD),
+    accent = Color(0xFF0E7490),
+    accentDeep = Color(0xFF155E75),
+    accentSoft = Color(0x210E7490),
+    accentSecondary = Color(0xFFF27059),
     onAccent = Color(0xFFFFFFFF),
-    textPrimary = Color(0xFF1E1828),
-    textSecondary = Color(0xFF5B4E6E),
-    textMuted = Color(0xFF847896),
-    divider = Color(0x1F543E76),
-    heartRed = Color(0xFFC95E7C),
-    recordingRed = Color(0xFFC95E7C),
-    recordingRedSoft = Color(0x20C95E7C),
-    orbCoreLight = Color(0xFFD8CBEB),
-    orbCoreDeep = Color(0xFF483666),
-    orbRingA = Color(0xFF9B82C4),
-    orbRingB = Color(0xFFC88F9B),
+    textPrimary = Color(0xFF10303C),
+    textSecondary = Color(0xFF3F5F6B),
+    textMuted = Color(0xFF6E8A94),
+    divider = Color(0x210E7490),
+    heartRed = Color(0xFFE05260),
+    recordingRed = Color(0xFFE05260),
+    recordingRedSoft = Color(0x20E05260),
+    orbCoreLight = Color(0xFFBDEEF5),
+    orbCoreDeep = Color(0xFF155E75),
+    orbRingA = Color(0xFF0E7490),
+    orbRingB = Color(0xFFF27059),
     ribbonColors = listOf(
-        Color(0xFF5C477D),
-        Color(0xFF9B82C4),
-        Color(0xFFC88F9B),
-        Color(0xFF7EB5D1),
-        Color(0xFFB79ED8)
+        Color(0xFF0E7490),
+        Color(0xFF7DD3E0),
+        Color(0xFFF27059),
+        Color(0xFFF6C39A),
+        Color(0xFF155E75)
     )
 )
 
 /**
- * 5. زمرد ليلي (Midnight Emerald) — Regal dark emerald-obsidian with antique gold.
+ * 3. فانوس السطوح (Rooftop Lantern) — deep violet night lit by lantern gold and rose.
  */
-val MidnightEmeraldColors = NadiaColors(
-    mode = AppThemeMode.EMERALD,
+val RooftopLanternColors = NadiaColors(
+    mode = AppThemeMode.LANTERN,
     isDark = true,
-    background = Color(0xFF0A1411),
-    backgroundOrbPrimary = Color(0xFF2A7B67),
-    backgroundOrbSecondary = Color(0xFFDFB86C),
-    auroraColorA = Color(0xFF2A7B67),
-    auroraColorB = Color(0xFFDFB86C),
-    auroraColorC = Color(0xFF1D4D42),
-    auroraColorD = Color(0xFF4FB096),
-    surface = Color(0xFF121E1A),
-    glassSurface = Color(0xEB121E1A),        // 92% smoked emerald card
-    glassSurfaceStrong = Color(0xF5162520),  // 96% elevated emerald card
-    glassCapsuleActive = Color(0x29DFB86C),
-    glassBorder = Color(0x1FC6E8DA),         // 12% whisper mint hairline
-    glassBorderHighlight = Color(0x30C6E8DA),
+    background = Color(0xFF17112B),
+    backgroundOrbPrimary = Color(0xFF5B3FA8),
+    backgroundOrbSecondary = Color(0xFF8A2D5B),
+    auroraColorA = Color(0xFFF5B841),
+    auroraColorB = Color(0xFFD94F7A),
+    auroraColorC = Color(0xFF5B3FA8),
+    auroraColorD = Color(0xFF2A1B4D),
+    surface = Color(0xFF241A3E),
+    glassSurface = Color(0xEB241A3E),
+    glassSurfaceStrong = Color(0xF52B204A),
+    glassCapsuleActive = Color(0x29F5B841),
+    glassBorder = Color(0x1CFFE0B0),
+    glassBorderHighlight = Color(0x30FFE0B0),
     glassShadowTint = Color(0x6B000000),
-    barBg = Color(0xF20E1814),
-    accent = Color(0xFFDFB86C),
-    accentDeep = Color(0xFFC79F52),
-    accentSoft = Color(0x29DFB86C),
-    accentSecondary = Color(0xFF4FB096),
-    onAccent = Color(0xFF111610),
-    textPrimary = Color(0xFFF1F6F3),
-    textSecondary = Color(0xFFA9BFB6),
-    textMuted = Color(0xFF738C82),
-    divider = Color(0x1FC6E8DA),
-    heartRed = Color(0xFFEC6D72),
-    recordingRed = Color(0xFFEC6D72),
-    recordingRedSoft = Color(0x28EC6D72),
-    orbCoreLight = Color(0xFFF4DFB0),
-    orbCoreDeep = Color(0xFFC79F52),
-    orbRingA = Color(0xFF4FB096),
-    orbRingB = Color(0xFFDFB86C),
+    barBg = Color(0xF21A1330),
+    accent = Color(0xFFF5B841),
+    accentDeep = Color(0xFFD99A26),
+    accentSoft = Color(0x29F5B841),
+    accentSecondary = Color(0xFFD94F7A),
+    onAccent = Color(0xFF2A1602),
+    textPrimary = Color(0xFFF7EFFF),
+    textSecondary = Color(0xFFCBBCE4),
+    textMuted = Color(0xFF9787B5),
+    divider = Color(0x1CFFE0B0),
+    heartRed = Color(0xFFFB7185),
+    recordingRed = Color(0xFFFB7185),
+    recordingRedSoft = Color(0x20FB7185),
+    orbCoreLight = Color(0xFFFDE3A7),
+    orbCoreDeep = Color(0xFFB97E16),
+    orbRingA = Color(0xFFF5B841),
+    orbRingB = Color(0xFFD94F7A),
     ribbonColors = listOf(
-        Color(0xFF4FB096),
-        Color(0xFFDFB86C),
-        Color(0xFF8EE0C8),
-        Color(0xFF2A7B67),
-        Color(0xFFF4DFB0)
+        Color(0xFFF5B841),
+        Color(0xFFD94F7A),
+        Color(0xFF8B6FD8),
+        Color(0xFFFDE3A7),
+        Color(0xFF5B3FA8)
     )
 )
 
-// Backward-compatible aliases
-val OceanTealColors = TerracottaLinenColors
-val CleanLightColors = OliveSageColors
-val RichDarkColors = EspressoCopperColors
-val SunsetOpalColors = TerracottaLinenColors
-val PurePearlOpalColors = OliveSageColors
-val ObsidianSunsetColors = EspressoCopperColors
-val LightNadiaColors = OliveSageColors
-val DarkNadiaColors = EspressoCopperColors
+/**
+ * 4. ياسمين الصبح (Morning Jasmine) — soft rose, leaf green and butter cream.
+ */
+val MorningJasmineColors = NadiaColors(
+    mode = AppThemeMode.JASMINE,
+    isDark = false,
+    background = Color(0xFFFFF6F1),
+    backgroundOrbPrimary = Color(0xFFF9C6D3),
+    backgroundOrbSecondary = Color(0xFFCDE7B8),
+    auroraColorA = Color(0xFFF9C6D3),
+    auroraColorB = Color(0xFFCDE7B8),
+    auroraColorC = Color(0xFFF3D9A4),
+    auroraColorD = Color(0xFFFBE7EC),
+    surface = Color(0xFFFFFFFF),
+    glassSurface = Color(0xE6FFFFFF),
+    glassSurfaceStrong = Color(0xF5FFFFFF),
+    glassCapsuleActive = Color(0x1FC94F7C),
+    glassBorder = Color(0x1F8A4058),
+    glassBorderHighlight = Color(0xB3FFFFFF),
+    glassShadowTint = Color(0x144A2432),
+    barBg = Color(0xF2FFFAF7),
+    accent = Color(0xFFC94F7C),
+    accentDeep = Color(0xFFA83A63),
+    accentSoft = Color(0x1FC94F7C),
+    accentSecondary = Color(0xFF7FB069),
+    onAccent = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFF3D2430),
+    textSecondary = Color(0xFF6E4A58),
+    textMuted = Color(0xFF9A7682),
+    divider = Color(0x1F8A4058),
+    heartRed = Color(0xFFE14B6D),
+    recordingRed = Color(0xFFE14B6D),
+    recordingRedSoft = Color(0x20E14B6D),
+    orbCoreLight = Color(0xFFFBDCE6),
+    orbCoreDeep = Color(0xFFA83A63),
+    orbRingA = Color(0xFFC94F7C),
+    orbRingB = Color(0xFF7FB069),
+    ribbonColors = listOf(
+        Color(0xFFC94F7C),
+        Color(0xFFF2A7BC),
+        Color(0xFF7FB069),
+        Color(0xFFF3D9A4),
+        Color(0xFFA83A63)
+    )
+)
 
-val LocalNadiaColors = staticCompositionLocalOf { TerracottaLinenColors }
+/**
+ * 5. خزف الفيوم الأزرق (Fayoum Blue Pottery) — cobalt and turquoise glaze on sandy clay.
+ */
+val FayoumPotteryColors = NadiaColors(
+    mode = AppThemeMode.FAYOUM,
+    isDark = false,
+    background = Color(0xFFF4EFE3),
+    backgroundOrbPrimary = Color(0xFF8FB6F2),
+    backgroundOrbSecondary = Color(0xFFE4C98F),
+    auroraColorA = Color(0xFF8FB6F2),
+    auroraColorB = Color(0xFFE4C98F),
+    auroraColorC = Color(0xFF0FA3A3),
+    auroraColorD = Color(0xFFDFE9FB),
+    surface = Color(0xFFFFFFFF),
+    glassSurface = Color(0xE6FFFFFF),
+    glassSurfaceStrong = Color(0xF5FFFFFF),
+    glassCapsuleActive = Color(0x1F1D4FB8),
+    glassBorder = Color(0x1F1D4FB8),
+    glassBorderHighlight = Color(0xB3FFFFFF),
+    glassShadowTint = Color(0x14142A52),
+    barBg = Color(0xF2FAF8F2),
+    accent = Color(0xFF1D4FB8),
+    accentDeep = Color(0xFF173E8F),
+    accentSoft = Color(0x1F1D4FB8),
+    accentSecondary = Color(0xFF0FA3A3),
+    onAccent = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFF14264A),
+    textSecondary = Color(0xFF43557A),
+    textMuted = Color(0xFF7585A3),
+    divider = Color(0x1F1D4FB8),
+    heartRed = Color(0xFFD64550),
+    recordingRed = Color(0xFFD64550),
+    recordingRedSoft = Color(0x20D64550),
+    orbCoreLight = Color(0xFFCFE0FB),
+    orbCoreDeep = Color(0xFF173E8F),
+    orbRingA = Color(0xFF1D4FB8),
+    orbRingB = Color(0xFF0FA3A3),
+    ribbonColors = listOf(
+        Color(0xFF1D4FB8),
+        Color(0xFF0FA3A3),
+        Color(0xFF8FB6F2),
+        Color(0xFFE4C98F),
+        Color(0xFF173E8F)
+    )
+)
+
+// Backward-compatible aliases (old theme names now point at the closest new theme)
+val TerracottaLinenColors = SpiceMarketColors
+val OliveSageColors = AlexandriaBalconyColors
+val EspressoCopperColors = RooftopLanternColors
+val LavenderPorcelainColors = MorningJasmineColors
+val MidnightEmeraldColors = FayoumPotteryColors
+val OceanTealColors = AlexandriaBalconyColors
+val CleanLightColors = MorningJasmineColors
+val RichDarkColors = RooftopLanternColors
+val SunsetOpalColors = SpiceMarketColors
+val PurePearlOpalColors = MorningJasmineColors
+val ObsidianSunsetColors = RooftopLanternColors
+val LightNadiaColors = MorningJasmineColors
+val DarkNadiaColors = RooftopLanternColors
+
+val LocalNadiaColors = staticCompositionLocalOf { SpiceMarketColors }
 
 object NadiaTheme {
     val colors: NadiaColors
@@ -331,15 +336,15 @@ object NadiaTheme {
 
 @Composable
 fun NadiaRecipesTheme(
-    themeMode: AppThemeMode = if (isSystemInDarkTheme()) AppThemeMode.OBSIDIAN else AppThemeMode.SUNSET,
+    themeMode: AppThemeMode = if (isSystemInDarkTheme()) AppThemeMode.LANTERN else AppThemeMode.SPICE,
     content: @Composable () -> Unit
 ) {
     val nadiaColors = when (themeMode) {
-        AppThemeMode.SUNSET -> TerracottaLinenColors
-        AppThemeMode.PEARL -> OliveSageColors
-        AppThemeMode.OBSIDIAN -> EspressoCopperColors
-        AppThemeMode.LAVENDER -> LavenderPorcelainColors
-        AppThemeMode.EMERALD -> MidnightEmeraldColors
+        AppThemeMode.SPICE -> SpiceMarketColors
+        AppThemeMode.ALEXANDRIA -> AlexandriaBalconyColors
+        AppThemeMode.LANTERN -> RooftopLanternColors
+        AppThemeMode.JASMINE -> MorningJasmineColors
+        AppThemeMode.FAYOUM -> FayoumPotteryColors
     }
 
     val materialColors = if (nadiaColors.isDark) {

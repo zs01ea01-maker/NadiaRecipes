@@ -78,11 +78,11 @@ fun FamilyOnboardingScreen(
             verticalArrangement = Arrangement.Center
         ) {
             val onboardingIconRes = when (c.mode) {
-                AppThemeMode.SUNSET -> R.drawable.splash_icon_terracotta
-                AppThemeMode.PEARL -> R.drawable.splash_icon_sage
-                AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_espresso
-                AppThemeMode.LAVENDER -> R.drawable.splash_icon_lavender
-                AppThemeMode.EMERALD -> R.drawable.splash_icon_emerald
+                AppThemeMode.SPICE -> R.drawable.splash_icon_terracotta
+                AppThemeMode.ALEXANDRIA -> R.drawable.splash_icon_sage
+                AppThemeMode.LANTERN -> R.drawable.splash_icon_espresso
+                AppThemeMode.JASMINE -> R.drawable.splash_icon_lavender
+                AppThemeMode.FAYOUM -> R.drawable.splash_icon_emerald
             }
             Image(
                 painter = painterResource(id = onboardingIconRes),

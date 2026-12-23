@@ -38,6 +38,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -191,7 +192,7 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("nadia_prefs", Context.MODE_PRIVATE)
         setContent {
             var themeMode by remember {
-                mutableStateOf(AppThemeMode.fromKey(prefs.getString("theme_mode", "sunset")))
+                mutableStateOf(AppThemeMode.fromKey(prefs.getString("theme_mode", "spice")))
             }
             var appLanguage by remember {
                 mutableStateOf(AppLanguage.fromCode(prefs.getString("language_code", "ar")))
@@ -834,11 +835,11 @@ private fun SplashScreen() {
         LiquidGlassBackdrop(animated = true)
 
         val splashRes = when (c.mode) {
-            AppThemeMode.SUNSET -> R.drawable.splash_icon_terracotta
-            AppThemeMode.PEARL -> R.drawable.splash_icon_sage
-            AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_espresso
-            AppThemeMode.LAVENDER -> R.drawable.splash_icon_lavender
-            AppThemeMode.EMERALD -> R.drawable.splash_icon_emerald
+            AppThemeMode.SPICE -> R.drawable.splash_icon_terracotta
+            AppThemeMode.ALEXANDRIA -> R.drawable.splash_icon_sage
+            AppThemeMode.LANTERN -> R.drawable.splash_icon_espresso
+            AppThemeMode.JASMINE -> R.drawable.splash_icon_lavender
+            AppThemeMode.FAYOUM -> R.drawable.splash_icon_emerald
         }
 
         Column(
@@ -1210,6 +1211,15 @@ private fun MoreTab(
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
     var showLanguageSheet by remember { mutableStateOf(false) }
+    var showThemeSheet by remember { mutableStateOf(false) }
+    val themeOptions = listOf(
+        Triple(AppThemeMode.SPICE, s.themeSpice, Color(0xFFC2410C)),
+        Triple(AppThemeMode.ALEXANDRIA, s.themeAlexandria, Color(0xFF0E7490)),
+        Triple(AppThemeMode.LANTERN, s.themeLantern, Color(0xFFF5B841)),
+        Triple(AppThemeMode.JASMINE, s.themeJasmine, Color(0xFFC94F7C)),
+        Triple(AppThemeMode.FAYOUM, s.themeFayoum, Color(0xFF1D4FB8))
+    )
+    val currentThemeLabel = themeOptions.firstOrNull { it.first == themeMode }?.second ?: s.themeSpice
 
     Box(modifier = Modifier.fillMaxSize()) {
         LiquidGlassBackdrop()
@@ -1242,75 +1252,40 @@ private fun MoreTab(
             // Settings grouped glass panel (Appearance + Language)
             LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Column(
+                    // Appearance row — themes live in a bottom sheet, not inline
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable { showThemeSheet = true }
                             .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (themeMode.isDark) Icons.Filled.DarkMode else Icons.Filled.LightMode,
-                                contentDescription = null,
-                                tint = c.accentDeep,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(s.appearanceLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
-                                Text(s.appIconAutoHint, fontSize = 12.sp, color = c.textMuted)
-                            }
-                        }
-                        // 5-theme selector with color swatches
-                        val themeOptions = listOf(
-                            Triple(AppThemeMode.SUNSET, s.themeTerracotta, Color(0xFFB85D3B)),
-                            Triple(AppThemeMode.PEARL, s.themeSage, Color(0xFF4F7A61)),
-                            Triple(AppThemeMode.OBSIDIAN, s.themeEspresso, Color(0xFFD49B6A)),
-                            Triple(AppThemeMode.LAVENDER, s.themeLavender, Color(0xFF7B5EA7)),
-                            Triple(AppThemeMode.EMERALD, s.themeEmerald, Color(0xFF2DC997))
+                        Icon(
+                            imageVector = if (themeMode.isDark) Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                            contentDescription = null,
+                            tint = c.accentDeep,
+                            modifier = Modifier.size(22.dp)
                         )
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            themeOptions.chunked(3).forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    rowItems.forEach { (mode, label, swatchColor) ->
-                                        val active = themeMode == mode
-                                        Row(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(if (active) c.accent else c.accentSoft.copy(alpha = 0.7f))
-                                                .clickable { onSelectThemeMode(mode) }
-                                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(10.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (active) c.onAccent else swatchColor)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = label,
-                                                fontSize = 12.sp,
-                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (active) c.onAccent else c.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.appearanceLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                            Text(currentThemeLabel, fontSize = 13.sp, color = c.textMuted)
                         }
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(c.accent)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = s.chooseThemeTitle,
+                            tint = c.textMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
+
 
                     HairlineDivider(modifier = Modifier.padding(horizontal = 18.dp))
 
@@ -1527,6 +1502,83 @@ private fun MoreTab(
         }
     }
 
+    if (showThemeSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showThemeSheet = false },
+            containerColor = c.surface,
+            contentColor = c.textPrimary
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = s.chooseThemeTitle,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.textPrimary
+                )
+                Text(
+                    text = s.appIconAutoHint,
+                    fontSize = 12.sp,
+                    color = c.textMuted,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
+                )
+                themeOptions.forEachIndexed { idx, (mode, label, swatchColor) ->
+                    val active = themeMode == mode
+                    val secondaryColor = when (mode) {
+                        AppThemeMode.SPICE -> Color(0xFFE79A00)
+                        AppThemeMode.ALEXANDRIA -> Color(0xFFF27059)
+                        AppThemeMode.LANTERN -> Color(0xFFD94F7A)
+                        AppThemeMode.JASMINE -> Color(0xFF7FB069)
+                        AppThemeMode.FAYOUM -> Color(0xFF0FA3A3)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (active) c.accentSoft else Color.Transparent)
+                            .clickable {
+                                onSelectThemeMode(mode)
+                                showThemeSheet = false
+                            }
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Brush.horizontalGradient(listOf(swatchColor, secondaryColor)))
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = label,
+                            fontSize = 16.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = c.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (active) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = c.accentDeep,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    if (idx < themeOptions.lastIndex) {
+                        HairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+
     if (showLanguageSheet) {
         ModalBottomSheet(
             onDismissRequest = { showLanguageSheet = false },
@@ -1588,11 +1640,11 @@ private fun switchLauncherIcon(context: Context, mode: AppThemeMode) {
     val pm = context.packageManager
     val pkg = context.packageName
     val aliases = mapOf(
-        AppThemeMode.SUNSET to ComponentName(pkg, "$pkg.MainActivityTerracotta"),
-        AppThemeMode.PEARL to ComponentName(pkg, "$pkg.MainActivitySage"),
-        AppThemeMode.OBSIDIAN to ComponentName(pkg, "$pkg.MainActivityEspresso"),
-        AppThemeMode.LAVENDER to ComponentName(pkg, "$pkg.MainActivityLavender"),
-        AppThemeMode.EMERALD to ComponentName(pkg, "$pkg.MainActivityEmerald")
+        AppThemeMode.SPICE to ComponentName(pkg, "$pkg.MainActivityTerracotta"),
+        AppThemeMode.ALEXANDRIA to ComponentName(pkg, "$pkg.MainActivitySage"),
+        AppThemeMode.LANTERN to ComponentName(pkg, "$pkg.MainActivityEspresso"),
+        AppThemeMode.JASMINE to ComponentName(pkg, "$pkg.MainActivityLavender"),
+        AppThemeMode.FAYOUM to ComponentName(pkg, "$pkg.MainActivityEmerald")
     )
     val legacyAliases = listOf(
         ComponentName(pkg, "$pkg.MainActivitySunset"),
