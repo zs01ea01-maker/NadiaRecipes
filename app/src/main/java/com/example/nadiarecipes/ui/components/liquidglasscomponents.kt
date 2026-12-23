@@ -78,27 +78,6 @@ fun LiquidGlassBackdrop(
     intensity: Float = 1f
 ) {
     val c = NadiaTheme.colors
-    val phase = if (animated) {
-        val infinite = rememberInfiniteTransition(label = "aurora")
-        val p by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 18000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "auroraPhase"
-        )
-        p
-    } else {
-        0.9f
-    }
-
-    val aAlpha = ((if (c.isDark) 0.24f else 0.36f) * intensity).coerceIn(0f, 1f)
-    val bAlpha = ((if (c.isDark) 0.18f else 0.30f) * intensity).coerceIn(0f, 1f)
-    val cAlpha = ((if (c.isDark) 0.16f else 0.26f) * intensity).coerceIn(0f, 1f)
-    val dAlpha = ((if (c.isDark) 0.14f else 0.24f) * intensity).coerceIn(0f, 1f)
-
     Canvas(
         modifier = modifier
             .fillMaxSize()
@@ -106,66 +85,32 @@ fun LiquidGlassBackdrop(
     ) {
         val w = size.width
         val h = size.height
-        val breathe = 1f + 0.08f * sin(phase * 2f)
-
-        // Orb 1 — sweeping top-right <-> upper-center
-        val o1 = Offset(
-            x = w * (0.50f + 0.42f * cos(phase)),
-            y = h * (0.18f + 0.14f * sin(phase))
-        )
+        // Preview look: one soft orb top-start, one bottom-end, gently blurred edges
+        val o1 = Offset(x = w * 0.08f, y = h * 0.02f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(c.auroraColorA.copy(alpha = aAlpha), Color.Transparent),
+                colors = listOf(
+                    c.backgroundOrbPrimary.copy(alpha = 0.75f * intensity),
+                    Color.Transparent
+                ),
                 center = o1,
-                radius = w * 0.92f * breathe
+                radius = w * 0.62f
             ),
-            radius = w * 0.92f * breathe,
+            radius = w * 0.62f,
             center = o1
         )
-
-        // Orb 2 — drifting mid-left <-> mid-right
-        val o2 = Offset(
-            x = w * (0.48f + 0.44f * cos(phase + 2.15f)),
-            y = h * (0.48f + 0.18f * sin(phase + 1.4f))
-        )
+        val o2 = Offset(x = w * 0.96f, y = h * 0.94f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(c.auroraColorB.copy(alpha = bAlpha), Color.Transparent),
+                colors = listOf(
+                    c.backgroundOrbSecondary.copy(alpha = 0.75f * intensity),
+                    Color.Transparent
+                ),
                 center = o2,
-                radius = w * 0.90f
+                radius = w * 0.55f
             ),
-            radius = w * 0.90f,
+            radius = w * 0.55f,
             center = o2
-        )
-
-        // Orb 3 — luminous bottom sweep
-        val o3 = Offset(
-            x = w * (0.52f + 0.38f * sin(phase + 4.1f)),
-            y = h * (0.80f + 0.14f * cos(phase + 2.9f))
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(c.auroraColorC.copy(alpha = cAlpha), Color.Transparent),
-                center = o3,
-                radius = w * 0.88f * breathe
-            ),
-            radius = w * 0.88f * breathe,
-            center = o3
-        )
-
-        // Orb 4 — subtle iridescent accent drifting diagonally
-        val o4 = Offset(
-            x = w * (0.50f - 0.36f * sin(phase + 1.1f)),
-            y = h * (0.34f + 0.24f * cos(phase + 0.6f))
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(c.auroraColorD.copy(alpha = dAlpha), Color.Transparent),
-                center = o4,
-                radius = w * 0.72f
-            ),
-            radius = w * 0.72f,
-            center = o4
         )
     }
 }
@@ -214,9 +159,15 @@ fun LiquidGlassSurface(
 
     Box(
         modifier = modifier
+            .shadow(
+                elevation = 6.dp,
+                shape = shape,
+                ambientColor = c.glassShadowTint,
+                spotColor = c.glassShadowTint
+            )
             .clip(shape)
             .background(fillBrush, shape)
-            .border(width = 0.5.dp, brush = rimBrush, shape = shape),
+            .border(width = 1.dp, brush = rimBrush, shape = shape),
         content = content
     )
 }
@@ -425,7 +376,7 @@ data class LiquidNavItem(
  */
 @Composable
 fun LiquidGlassBottomBar(
-    items: List<LiquidNavItem>, // 2 items: [Home, Recipes]
+    items: List<LiquidNavItem>, // 4 items: [Home, Recipes, Favorites, More]
     selectedId: String,
     isAddSelected: Boolean,
     onItemSelected: (String) -> Unit,
@@ -434,37 +385,13 @@ fun LiquidGlassBottomBar(
 ) {
     val c = NadiaTheme.colors
     val haptics = LocalHapticFeedback.current
-    val barShape = RoundedCornerShape(42.dp)
-    val selectedIndex = items.indexOfFirst { it.id == selectedId }
-
-    val rimBrush = Brush.linearGradient(
-        colors = if (c.isDark) {
-            listOf(
-                c.glassBorderHighlight.copy(alpha = 0.22f),
-                c.glassBorder,
-                c.glassBorder.copy(alpha = 0.08f)
-            )
-        } else {
-            listOf(
-                Color.White.copy(alpha = 0.72f),
-                c.glassBorder,
-                c.glassBorder.copy(alpha = 0.08f)
-            )
-        }
-    )
-
-    val barFill = Brush.verticalGradient(
-        colors = listOf(
-            c.barBg,
-            c.barBg.copy(alpha = (c.barBg.alpha - 0.03f).coerceAtLeast(0.88f))
-        )
-    )
+    val barShape = RoundedCornerShape(26.dp)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         Box(
@@ -473,103 +400,50 @@ fun LiquidGlassBottomBar(
                 .height(86.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
-            BoxWithConstraints(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(72.dp)
+                    .height(68.dp)
                     .align(Alignment.BottomCenter)
                     .shadow(
-                        elevation = if (c.isDark) 12.dp else 8.dp,
+                        elevation = 12.dp,
                         shape = barShape,
                         ambientColor = c.glassShadowTint,
                         spotColor = c.glassShadowTint
                     )
                     .clip(barShape)
-                    .background(barFill, barShape)
-                    .border(width = 0.5.dp, brush = rimBrush, shape = barShape)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .background(c.barBg, barShape)
+                    .border(width = 1.dp, color = c.glassBorder, shape = barShape)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val totalWidth = maxWidth
-                val centerGap = 78.dp
-                val sideSlotWidth = (totalWidth - centerGap) / 2f
-
-                val lensOffsetTarget: Dp = when (selectedIndex) {
-                    0 -> 0.dp
-                    1 -> sideSlotWidth + centerGap
-                    else -> 0.dp
-                }
-
-                val animatedOffset by animateDpAsState(
-                    targetValue = lensOffsetTarget,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
-                    label = "glassLensOffset"
-                )
-
-                val lensAlpha by animateFloatAsState(
-                    targetValue = if (isAddSelected || selectedIndex < 0) 0f else 1f,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "glassLensAlpha"
-                )
-
-                // Sliding translucent glass lens capsule (borderless)
-                if (lensAlpha > 0.01f) {
-                    val lensShape = RoundedCornerShape(32.dp)
-                    val lensBrush = Brush.verticalGradient(
-                        colors = if (c.isDark) {
-                            listOf(
-                                c.accent.copy(alpha = 0.16f * lensAlpha),
-                                c.accent.copy(alpha = 0.08f * lensAlpha)
-                            )
-                        } else {
-                            listOf(
-                                c.accentSoft.copy(alpha = 0.90f * lensAlpha),
-                                c.accentSoft.copy(alpha = 0.55f * lensAlpha)
-                            )
+                // First two tabs, center gap for the add button, last two tabs
+                items.take(2).forEach { item ->
+                    NavTabSlot(
+                        item = item,
+                        selected = !isAddSelected && selectedId == item.id,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onItemSelected(item.id)
                         }
                     )
-                    Box(
-                        modifier = Modifier
-                            .offset(x = animatedOffset)
-                            .width(sideSlotWidth)
-                            .fillMaxHeight()
-                            .clip(lensShape)
-                            .background(lensBrush, lensShape)
-                    )
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items.getOrNull(0)?.let { item ->
-                        NavTabSlot(
-                            item = item,
-                            selected = !isAddSelected && selectedId == item.id,
-                            modifier = Modifier.width(sideSlotWidth),
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onItemSelected(item.id)
-                            }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(centerGap))
-
-                    items.getOrNull(1)?.let { item ->
-                        NavTabSlot(
-                            item = item,
-                            selected = !isAddSelected && selectedId == item.id,
-                            modifier = Modifier.width(sideSlotWidth),
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onItemSelected(item.id)
-                            }
-                        )
-                    }
+                Spacer(modifier = Modifier.width(72.dp))
+                items.drop(2).take(2).forEach { item ->
+                    NavTabSlot(
+                        item = item,
+                        selected = !isAddSelected && selectedId == item.id,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onItemSelected(item.id)
+                        }
+                    )
                 }
             }
 
-            // Elevated circular `+` button rising above the capsule (62.dp) with soft halo
+            // Raised circular add button in the center, gradient like the preview
             val scale by animateFloatAsState(
                 targetValue = if (isAddSelected) 1.07f else 1f,
                 animationSpec = spring(
@@ -578,33 +452,23 @@ fun LiquidGlassBottomBar(
                 ),
                 label = "addScale"
             )
-            val addBrush = Brush.verticalGradient(
-                colors = listOf(c.accent, c.accentDeep)
-            )
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .size(62.dp)
+                    .size(54.dp)
                     .scale(scale)
                     .shadow(
-                        elevation = 10.dp,
+                        elevation = 12.dp,
                         shape = CircleShape,
-                        ambientColor = c.accent.copy(alpha = if (c.isDark) 0.45f else 0.28f),
-                        spotColor = c.accent.copy(alpha = if (c.isDark) 0.50f else 0.32f)
+                        ambientColor = c.accent.copy(alpha = 0.40f),
+                        spotColor = c.accent.copy(alpha = 0.45f)
                     )
                     .clip(CircleShape)
-                    .background(addBrush, CircleShape)
-                    .border(
-                        width = if (c.isDark) 0.5.dp else 1.5.dp,
-                        brush = Brush.verticalGradient(
-                            if (c.isDark) {
-                                listOf(Color.White.copy(alpha = 0.32f), Color.Transparent)
-                            } else {
-                                listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.45f))
-                            }
-                        ),
-                        shape = CircleShape
+                    .background(
+                        Brush.linearGradient(listOf(c.accent, c.accentSecondary)),
+                        CircleShape
                     )
+                    .border(width = 3.dp, color = c.background, shape = CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -619,7 +483,7 @@ fun LiquidGlassBottomBar(
                     imageVector = Icons.Filled.Add,
                     contentDescription = "إضافة",
                     tint = c.onAccent,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }
@@ -635,7 +499,7 @@ private fun NavTabSlot(
 ) {
     val c = NadiaTheme.colors
     val tint by animateColorAsState(
-        targetValue = if (selected) (if (c.isDark) c.accent else c.accentDeep) else c.textMuted,
+        targetValue = if (selected) c.accent else c.textMuted,
         animationSpec = tween(durationMillis = 180),
         label = "navTint"
     )
@@ -648,7 +512,7 @@ private fun NavTabSlot(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(34.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -662,14 +526,14 @@ private fun NavTabSlot(
             contentDescription = item.label,
             tint = tint,
             modifier = Modifier
-                .size(25.dp)
+                .size(21.dp)
                 .scale(iconScale)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = item.label,
             color = tint,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             softWrap = false,

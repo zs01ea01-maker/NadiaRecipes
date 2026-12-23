@@ -546,7 +546,11 @@ private fun NadiaRecipesApp(
                         familyMemberCount = familyMembers.size,
                         totalRecipeCount = allRecipes.size,
                         favoriteCount = allRecipes.count { it.isFavorite },
-                        hasUnreadNotifications = false
+                        hasUnreadNotifications = false,
+                        onViewAll = { currentTab = AppTab.RECIPES },
+                        onFavoriteToggle = { fav ->
+                            scope.launch { repository.updateRecipe(fav.copy(isFavorite = !fav.isFavorite)) }
+                        }
                     )
 
                     AppTab.RECIPES -> RecipesListTab(
@@ -556,7 +560,10 @@ private fun NadiaRecipesApp(
                         onRecipeClick = { selectedRecipe = it },
                         onOpenSettings = { currentTab = AppTab.MORE },
                         onOpenNotifications = { showNotificationsSheet = true },
-                        userName = userName
+                        userName = userName,
+                        onFavoriteToggle = { fav ->
+                            scope.launch { repository.updateRecipe(fav.copy(isFavorite = !fav.isFavorite)) }
+                        }
                     )
 
                     AppTab.ADD -> AddRecipeTab(
@@ -596,20 +603,18 @@ private fun NadiaRecipesApp(
                         }
                     )
 
-                    AppTab.FAVORITES -> MainScreenContent(
-                        filteredRecipes = filteredRecipes,
-                        searchQuery = searchQuery,
-                        onSearchChanged = { searchQuery = it },
-                        onNavigateToAdd = { currentTab = AppTab.ADD },
+                    AppTab.FAVORITES -> RecipesListTab(
+                        title = s.favoritesTitle,
+                        recipes = allRecipes.filter { it.isFavorite },
+                        emptyText = s.emptyFavorites,
                         onRecipeClick = { selectedRecipe = it },
-                        navigateBackToHome = { currentTab = AppTab.HOME },
                         onOpenSettings = { currentTab = AppTab.MORE },
                         onOpenNotifications = { showNotificationsSheet = true },
                         userName = userName,
-                        familyMemberCount = familyMembers.size,
-                        totalRecipeCount = allRecipes.size,
-                        favoriteCount = allRecipes.count { it.isFavorite },
-                        hasUnreadNotifications = false
+                        simpleList = true,
+                        onFavoriteToggle = { fav ->
+                            scope.launch { repository.updateRecipe(fav.copy(isFavorite = !fav.isFavorite)) }
+                        }
                     )
 
                     AppTab.MORE -> MoreTab(
@@ -685,11 +690,13 @@ private fun NadiaRecipesApp(
                     }
                 }
 
-                if (currentTab != AppTab.MORE) {
+                run {
                     val navItems = remember(s) {
                         listOf(
                             LiquidNavItem(AppTab.HOME.name, s.tabHome, AppTab.HOME.icon),
-                            LiquidNavItem(AppTab.RECIPES.name, s.tabRecipes, AppTab.RECIPES.icon)
+                            LiquidNavItem(AppTab.RECIPES.name, s.tabRecipes, AppTab.RECIPES.icon),
+                            LiquidNavItem(AppTab.FAVORITES.name, s.tabFavorites, AppTab.FAVORITES.icon),
+                            LiquidNavItem(AppTab.MORE.name, s.tabMore, AppTab.MORE.icon)
                         )
                     }
                     LiquidGlassBottomBar(
@@ -746,10 +753,21 @@ private fun NadiaRecipesApp(
                                 },
                             cornerRadius = 18.dp
                         ) {
-                            Column(
+                            Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(17.dp))
+                                        .background(Brush.linearGradient(listOf(NadiaTheme.colors.accentSoft, NadiaTheme.colors.backgroundOrbSecondary))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(text = com.example.nadiarecipes.ui.screens.recipeEmoji(r.title), fontSize = 26.sp)
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = r.title,
                                     fontSize = 15.sp,
@@ -761,6 +779,7 @@ private fun NadiaRecipesApp(
                                     fontSize = 12.sp,
                                     color = NadiaTheme.colors.textMuted
                                 )
+                                }
                             }
                         }
                     }
@@ -977,7 +996,9 @@ private fun RecipesListTab(
     onRecipeClick: (Recipe) -> Unit,
     onOpenSettings: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    userName: String = ""
+    userName: String = "",
+    simpleList: Boolean = false,
+    onFavoriteToggle: (Recipe) -> Unit = {}
 ) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
@@ -1005,7 +1026,7 @@ private fun RecipesListTab(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 128.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
@@ -1050,7 +1071,7 @@ private fun RecipesListTab(
             }
 
             // Frosted Search Bar
-            item {
+            if (!simpleList) item {
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1109,8 +1130,8 @@ private fun RecipesListTab(
                 }
             }
 
-            // Pill filter chips (الكل / المفضلة / بالصوت) — matches approved Recipes mockup
-            item {
+            // Pill filter chips (الكل / المفضلة / بالصوت)
+            if (!simpleList) item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1145,21 +1166,30 @@ private fun RecipesListTab(
             if (displayedRecipes.isEmpty()) {
                 item {
                     LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
-                        Text(
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 36.dp, horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(text = if (simpleList) "⭐" else "🔍", fontSize = 44.sp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
                             text = if (query.isNotBlank()) s.emptySearch
                             else if (filter == RecipeFilter.FAVORITES) s.emptyFavorites
                             else emptyText,
                             fontSize = 14.sp,
-                            color = c.textSecondary,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp)
-                        )
+                            color = c.textSecondary
+                            )
+                        }
                     }
                 }
             } else {
                 items(displayedRecipes, key = { it.id }) { recipe ->
                     RecipeCard(
                         recipe = recipe,
-                        onClick = { onRecipeClick(recipe) }
+                        onClick = { onRecipeClick(recipe) },
+                        onFavoriteToggle = onFavoriteToggle
                     )
                 }
             }
@@ -1177,7 +1207,7 @@ private fun ModePill(
     val c = NadiaTheme.colors
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(999.dp))
             .background(if (selected) c.accent else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
@@ -1228,7 +1258,7 @@ private fun MoreTab(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 120.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -1861,19 +1891,26 @@ private fun AddRecipeTab(
                 .statusBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 110.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                s.addRecipeTitle,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = NadiaTheme.colors.textPrimary
-            )
+            Column {
+                Text(
+                    s.addRecipeTitle,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NadiaTheme.colors.textPrimary
+                )
+                Text(
+                    text = if (isVoiceMode) s.recordingPromptIdle else s.writeModeTab,
+                    fontSize = 13.sp,
+                    color = NadiaTheme.colors.textMuted
+                )
+            }
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(999.dp),
                 color = NadiaTheme.colors.glassSurface,
                 border = BorderStroke(0.6.dp, NadiaTheme.colors.glassBorder)
             ) {
@@ -1884,13 +1921,13 @@ private fun AddRecipeTab(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ModePill(
-                        label = s.voiceModeTab,
+                        label = "🎙️ " + s.voiceModeTab,
                         selected = isVoiceMode,
                         onClick = { isVoiceMode = true },
                         modifier = Modifier.weight(1f)
                     )
                     ModePill(
-                        label = s.writeModeTab,
+                        label = "✍️ " + s.writeModeTab,
                         selected = !isVoiceMode,
                         onClick = {
                             if (isVoiceMode) onPickNextMessage()
@@ -2105,35 +2142,97 @@ private fun AddRecipeTab(
                     )
                 }
 
-                Box(
-                    modifier = Modifier.fillMaxWidth()
+                LiquidGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 28.dp,
+                    strong = true
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 28.dp),
+                            .padding(horizontal = 18.dp, vertical = 26.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        val haptics = LocalHapticFeedback.current
+                        var amplitudes by remember { mutableStateOf(List(28) { 0.14f }) }
+                        LaunchedEffect(isRecording, isPaused) {
+                            if (isRecording && !isPaused) {
+                                while (true) {
+                                    val norm = (recorder.getMaxAmplitude() / 18000f).coerceIn(0.10f, 1f)
+                                    amplitudes = amplitudes.drop(1) + norm
+                                    delay(65)
+                                }
+                            } else {
+                                amplitudes = List(28) { index ->
+                                    0.25f + 0.55f * kotlin.math.abs(kotlin.math.sin(index * 1.7f))
+                                }
+                            }
+                        }
+                        fun toggleRecording() {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (!isAnalyzing) {
+                                if (isRecording && !isPaused) {
+                                    recorder.stopRecording(listener)
+                                } else if (!isRecording) {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECORD_AUDIO
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (hasDraft) {
+                                        showOverwriteDraftDialog = true
+                                    } else if (granted) {
+                                        stopDraftPlayback()
+                                        recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+                                    } else {
+                                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(104.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        if (isRecording && !isPaused) {
+                                            listOf(Color(0xFFFDA4AF), Color(0xFFDC2626))
+                                        } else {
+                                            listOf(NadiaTheme.colors.accentSecondary, NadiaTheme.colors.accent)
+                                        }
+                                    )
+                                )
+                                .border(4.dp, NadiaTheme.colors.glassBorder, CircleShape)
+                                .clickable(enabled = !isAnalyzing) { toggleRecording() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isRecording && !isPaused) Icons.Filled.Stop else Icons.Filled.Mic,
+                                contentDescription = if (isRecording) s.stopAndSaveButton else s.startRecordingButton,
+                                tint = Color.White,
+                                modifier = Modifier.size(42.dp)
+                            )
+                        }
+                        Text(
+                            String.format(Locale.getDefault(), "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60),
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isRecording && !isPaused) NadiaTheme.colors.recordingRed else NadiaTheme.colors.textPrimary
+                        )
                         Text(
                             if (isRecording && !isPaused) s.recordingPromptActive
                             else if (isPaused) s.recordingPromptPaused
                             else s.recordingPromptIdle,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NadiaTheme.colors.textPrimary,
+                            fontSize = 14.sp,
+                            color = NadiaTheme.colors.textMuted,
                             textAlign = TextAlign.Center
                         )
-
-                        if (isRecording || isPaused) {
-                            Text(
-                                String.format(Locale.getDefault(), "%d:%02d", elapsedSeconds / 60, elapsedSeconds % 60),
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isPaused) NadiaTheme.colors.textSecondary else NadiaTheme.colors.recordingRed
-                            )
-                        }
-
+                        VoiceWaveform(
+                            amplitudes = amplitudes,
+                            color = NadiaTheme.colors.accent,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         if (isPaused) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -2152,7 +2251,7 @@ private fun AddRecipeTab(
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(999.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = NadiaTheme.colors.accent,
                                         contentColor = NadiaTheme.colors.onAccent
@@ -2166,7 +2265,7 @@ private fun AddRecipeTab(
                                         recorder.stopRecording(listener)
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(999.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = HeartRed)
                                 ) {
                                     Text("إيقاف", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -2179,78 +2278,34 @@ private fun AddRecipeTab(
                                         onResetTimer()
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(999.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = NeutralGray)
                                 ) {
                                     Text("إلغاء", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         } else {
-                            val haptics = LocalHapticFeedback.current
-                            var amplitudes by remember { mutableStateOf(List(22) { 0.14f }) }
-
-                            LaunchedEffect(isRecording, isPaused) {
-                                if (isRecording && !isPaused) {
-                                    while (true) {
-                                        val norm = (recorder.getMaxAmplitude() / 18000f).coerceIn(0.10f, 1f)
-                                        amplitudes = amplitudes.drop(1) + norm
-                                        delay(65)
-                                    }
-                                } else {
-                                    amplitudes = List(22) { 0.12f }
-                                }
-                            }
-
-                            val currentAmp = amplitudes.lastOrNull() ?: 0.12f
-                            AuroraSoundRibbon(
-                                isRecording = isRecording,
-                                isPaused = isPaused,
-                                amplitude = currentAmp,
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(168.dp)
-                            )
-                            Button(
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (!isAnalyzing) {
-                                        if (isRecording) {
-                                            recorder.stopRecording(listener)
-                                        } else {
-                                            val granted = ContextCompat.checkSelfPermission(
-                                                context,
-                                                Manifest.permission.RECORD_AUDIO
-                                            ) == PackageManager.PERMISSION_GRANTED
-                                            if (hasDraft) {
-                                                showOverwriteDraftDialog = true
-                                            } else if (granted) {
-                                                stopDraftPlayback()
-                                                recorder.startRecordingToFile(DraftRecordingStore.newPartFile(context), listener)
+                                    .height(56.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            if (isRecording) {
+                                                listOf(Color(0xFFFDA4AF), Color(0xFFDC2626))
                                             } else {
-                                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                                listOf(NadiaTheme.colors.accent, NadiaTheme.colors.accentSecondary)
                                             }
-                                        }
-                                    }
-                                },
-                                enabled = !isAnalyzing,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(26.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isRecording) NadiaTheme.colors.recordingRed else NadiaTheme.colors.accent,
-                                    contentColor = if (isRecording) Color.White else NadiaTheme.colors.onAccent
-                                )
+                                        )
+                                    )
+                                    .clickable(enabled = !isAnalyzing) { toggleRecording() },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isRecording) s.stopAndSaveButton else s.startRecordingButton,
-                                    fontSize = 15.sp,
+                                    text = if (isRecording) s.stopAndSaveButton else s.organizeAndSaveButton,
+                                    color = if (isRecording) Color.White else NadiaTheme.colors.onAccent,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -2260,8 +2315,8 @@ private fun AddRecipeTab(
             } else {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(26.dp),
-                    color = NadiaTheme.colors.glassSurface,
+                    shape = RoundedCornerShape(22.dp),
+                    color = NadiaTheme.colors.glassSurfaceStrong,
                     border = BorderStroke(0.6.dp, NadiaTheme.colors.glassBorder)
                 ) {
                     Column(

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -40,6 +43,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -99,7 +104,9 @@ fun MainScreenContent(
     familyMemberCount: Int = 0,
     totalRecipeCount: Int = filteredRecipes.size,
     favoriteCount: Int = filteredRecipes.count { it.isFavorite },
-    hasUnreadNotifications: Boolean = false
+    hasUnreadNotifications: Boolean = false,
+    onViewAll: () -> Unit = {},
+    onFavoriteToggle: (Recipe) -> Unit = {}
 ) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
@@ -118,9 +125,9 @@ fun MainScreenContent(
                 .fillMaxSize()
                 .statusBarsPadding(),
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 14.dp,
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
                 bottom = 128.dp
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -187,10 +194,7 @@ fun MainScreenContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        StatChip(
-                            icon = Icons.AutoMirrored.Filled.MenuBook,
-                            value = "$totalRecipeCount",
-                            label = s.recipesCountSuffix
+                        StatChip(value = "$totalRecipeCount", label = s.recipesCountSuffix
                         )
                         Box(
                             modifier = Modifier
@@ -198,10 +202,7 @@ fun MainScreenContent(
                                 .height(16.dp)
                                 .background(c.divider)
                         )
-                        StatChip(
-                            icon = Icons.Filled.Star,
-                            value = "$favoriteCount",
-                            label = s.favoritesStatLabel
+                        StatChip(value = "$favoriteCount", label = s.favoritesStatLabel
                         )
                         Box(
                             modifier = Modifier
@@ -209,10 +210,7 @@ fun MainScreenContent(
                                 .height(16.dp)
                                 .background(c.divider)
                         )
-                        StatChip(
-                            icon = Icons.Filled.Groups,
-                            value = "${maxOf(1, familyMemberCount)}",
-                            label = s.familyStatLabel
+                        StatChip(value = "${maxOf(1, familyMemberCount)}", label = s.familyStatLabel
                         )
                     }
                 }
@@ -278,73 +276,47 @@ fun MainScreenContent(
                 }
             }
 
-            // Horizontal Favorites shelf (shows only when favorites exist)
-            if (favoriteRecipes.isNotEmpty()) {
-                item {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Favorite,
-                            contentDescription = null,
-                            tint = c.heartRed,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = s.favoritesTitle,
-                            color = c.textSecondary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(vertical = 2.dp)
-                    ) {
-                        items(favoriteRecipes, key = { "fav_${it.id}" }) { fav ->
-                            LiquidGlassSurface(
-                                modifier = Modifier
-                                    .width(108.dp)
-                                    .height(124.dp)
-                                    .clickable { onRecipeClick(fav) },
-                                cornerRadius = 20.dp,
-                                strong = false
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Favorite,
-                                        contentDescription = null,
-                                        tint = c.heartRed,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(
-                                            text = fav.title,
-                                            color = c.textPrimary,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            lineHeight = 17.sp
-                                        )
-                                        Text(
-                                            text = "${fav.ingredients.size} ${s.ingredientsWord}",
-                                            color = c.textMuted,
-                                            fontSize = 10.sp,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
+            // Gradient voice card (preview home)
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Brush.linearGradient(listOf(c.accent, c.accentSecondary)))
+                        .clickable(onClick = onNavigateToAdd)
+                        .padding(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.24f))
+                                .border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Mic,
+                                contentDescription = null,
+                                tint = c.onAccent,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(13.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = s.addRecipeTitle,
+                                color = c.onAccent,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = s.recordingPromptIdle,
+                                color = c.onAccent.copy(alpha = 0.92f),
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp
+                            )
                         }
                     }
                 }
@@ -352,14 +324,28 @@ fun MainScreenContent(
 
             // Section header
             item {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = if (searchQuery.isBlank()) s.recentRecipesTitle else s.allRecipesTitle,
-                    color = c.textSecondary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (searchQuery.isBlank()) s.recentRecipesTitle else s.allRecipesTitle,
+                        color = c.textPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = s.viewAll,
+                        color = if (c.isDark) c.accent else c.accentDeep,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable(onClick = onViewAll)
+                    )
+                }
             }
 
             if (filteredRecipes.isEmpty()) {
@@ -374,6 +360,8 @@ fun MainScreenContent(
                                 .padding(vertical = 44.dp, horizontal = 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            Text(text = "🔍", fontSize = 44.sp)
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = if (searchQuery.isBlank()) s.emptyRecipes else s.emptySearch,
                                 color = c.textSecondary,
@@ -405,7 +393,8 @@ fun MainScreenContent(
                 items(filteredRecipes, key = { it.id }) { recipe ->
                     RecipeCard(
                         recipe = recipe,
-                        onClick = { onRecipeClick(recipe) }
+                        onClick = { onRecipeClick(recipe) },
+                        onFavoriteToggle = onFavoriteToggle
                     )
                 }
             }
@@ -415,40 +404,46 @@ fun MainScreenContent(
 
 @Composable
 private fun StatChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
     value: String,
     label: String
 ) {
     val c = NadiaTheme.colors
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (c.isDark) c.accent else c.accentDeep,
-            modifier = Modifier.size(14.dp)
-        )
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
             color = c.textPrimary,
-            fontSize = 14.sp,
+            fontSize = 18.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
             text = label,
-            color = c.textSecondary,
+            color = c.textMuted,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
         )
     }
 }
 
+/** Emoji thumb for a recipe, chosen from its title like the preview cards. */
+fun recipeEmoji(title: String): String = when {
+    title.contains("ورق عنب") || title.contains("محشي") -> "🍇"
+    title.contains("كشري") || title.contains("مكرونة") -> "🍝"
+    title.contains("أم علي") || title.contains("حلو") || title.contains("كنافة") || title.contains("بسبوسة") -> "🍮"
+    title.contains("بصارة") || title.contains("فول") || title.contains("عدس") -> "🫘"
+    title.contains("فتة") || title.contains("طاجن") -> "🥘"
+    title.contains("سمك") -> "🐟"
+    title.contains("فراخ") || title.contains("دجاج") -> "🍗"
+    title.contains("شوربة") -> "🍜"
+    title.contains("سلطة") -> "🥗"
+    title.contains("عيش") || title.contains("خبز") -> "🍞"
+    else -> "🍲"
+}
+
 @Composable
 fun RecipeRowItem(
     recipe: Recipe,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onFavoriteToggle: (Recipe) -> Unit = {}
 ) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
@@ -459,75 +454,100 @@ fun RecipeRowItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(17.dp))
+                .background(Brush.linearGradient(listOf(c.accentSoft, c.backgroundOrbSecondary))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = recipeEmoji(recipe.title), fontSize = 26.sp)
+        }
+        Spacer(modifier = Modifier.width(12.dp))
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
                 text = recipe.title,
                 color = c.textPrimary,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            val appLanguage = LocalAppLanguage.current
-            val subtitle = buildString {
-                if (author.isNotBlank()) {
-                    append(if (appLanguage == AppLanguage.AR) "بواسطة $author" else author)
-                }
-                if (recipe.ingredients.isNotEmpty()) {
-                    if (isNotEmpty()) append(" • ")
-                    append("${recipe.ingredients.size} ${s.ingredientsWord}")
-                }
-            }
-            if (subtitle.isNotBlank()) {
+            if (author.isNotBlank()) {
                 Text(
-                    text = subtitle,
+                    text = "${s.addedByPrefix} $author",
                     color = c.textMuted,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(c.accentSoft)
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "${recipe.ingredients.size} ${s.ingredientsWord}",
+                        color = if (c.isDark) c.accent else c.accentDeep,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (!recipe.audioFilePath.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(c.accentSoft)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = s.voiceModeTab,
+                            color = if (c.isDark) c.accent else c.accentDeep,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
-        if (recipe.isFavorite) {
-            Spacer(modifier = Modifier.width(8.dp))
+        IconButton(
+            onClick = { onFavoriteToggle(recipe) },
+            modifier = Modifier.size(36.dp)
+        ) {
             Icon(
-                imageVector = Icons.Filled.Favorite,
-                contentDescription = null,
-                tint = c.heartRed.copy(alpha = 0.90f),
-                modifier = Modifier.size(16.dp)
+                imageVector = if (recipe.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                contentDescription = s.favoritesTitle,
+                tint = if (recipe.isFavorite) c.heartRed else c.textMuted,
+                modifier = Modifier.size(20.dp)
             )
         }
-        Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = c.textMuted.copy(alpha = 0.65f),
-            modifier = Modifier.size(18.dp)
-        )
     }
 }
 
 @Composable
 fun RecipeCard(
     recipe: Recipe,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onFavoriteToggle: (Recipe) -> Unit = {}
 ) {
     LiquidGlassSurface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        cornerRadius = 18.dp,
-        strong = false
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 22.dp,
+        strong = true
     ) {
         RecipeRowItem(
             recipe = recipe,
-            onClick = onClick
+            onClick = onClick,
+            onFavoriteToggle = onFavoriteToggle
         )
     }
 }
