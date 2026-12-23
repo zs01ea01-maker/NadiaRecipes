@@ -77,94 +77,35 @@ fun LiquidGlassBackdrop(
     intensity: Float = 1f
 ) {
     val c = NadiaTheme.colors
-    val phase = if (animated) {
-        val infinite = rememberInfiniteTransition(label = "aurora")
-        val p by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 18000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "auroraPhase"
-        )
-        p
-    } else {
-        0.9f
-    }
-
-    val aAlpha = ((if (c.isDark) 0.46f else 0.62f) * intensity).coerceIn(0f, 1f)
-    val bAlpha = ((if (c.isDark) 0.40f else 0.56f) * intensity).coerceIn(0f, 1f)
-    val cAlpha = ((if (c.isDark) 0.34f else 0.50f) * intensity).coerceIn(0f, 1f)
-    val dAlpha = ((if (c.isDark) 0.28f else 0.44f) * intensity).coerceIn(0f, 1f)
-
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .background(c.background)
+            .background(
+                Brush.verticalGradient(
+                    listOf(c.backgroundTop, c.background, c.background)
+                )
+            )
     ) {
         val w = size.width
         val h = size.height
-        val breathe = 1f + 0.08f * sin(phase * 2f)
-
-        // Orb 1 — sweeping top-right <-> upper-center
-        val o1 = Offset(
-            x = w * (0.50f + 0.42f * cos(phase)),
-            y = h * (0.18f + 0.14f * sin(phase))
+        // Calm v13 glows: warm top-end, violet top-start. No rainbow, no drifting orbs.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(c.auroraColorA.copy(alpha = 0.30f * intensity), Color.Transparent),
+                center = Offset(w * 0.85f, -h * 0.05f),
+                radius = w * 0.95f
+            ),
+            radius = w * 0.95f,
+            center = Offset(w * 0.85f, -h * 0.05f)
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(c.auroraColorA.copy(alpha = aAlpha), Color.Transparent),
-                center = o1,
-                radius = w * 0.92f * breathe
+                colors = listOf(c.auroraColorB.copy(alpha = 0.32f * intensity), Color.Transparent),
+                center = Offset(w * 0.08f, -h * 0.04f),
+                radius = w * 0.95f
             ),
-            radius = w * 0.92f * breathe,
-            center = o1
-        )
-
-        // Orb 2 — drifting mid-left <-> mid-right
-        val o2 = Offset(
-            x = w * (0.48f + 0.44f * cos(phase + 2.15f)),
-            y = h * (0.48f + 0.18f * sin(phase + 1.4f))
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(c.auroraColorB.copy(alpha = bAlpha), Color.Transparent),
-                center = o2,
-                radius = w * 0.90f
-            ),
-            radius = w * 0.90f,
-            center = o2
-        )
-
-        // Orb 3 — luminous bottom sweep
-        val o3 = Offset(
-            x = w * (0.52f + 0.38f * sin(phase + 4.1f)),
-            y = h * (0.80f + 0.14f * cos(phase + 2.9f))
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(c.auroraColorC.copy(alpha = cAlpha), Color.Transparent),
-                center = o3,
-                radius = w * 0.88f * breathe
-            ),
-            radius = w * 0.88f * breathe,
-            center = o3
-        )
-
-        // Orb 4 — subtle iridescent accent drifting diagonally
-        val o4 = Offset(
-            x = w * (0.50f - 0.36f * sin(phase + 1.1f)),
-            y = h * (0.34f + 0.24f * cos(phase + 0.6f))
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(c.auroraColorD.copy(alpha = dAlpha), Color.Transparent),
-                center = o4,
-                radius = w * 0.72f
-            ),
-            radius = w * 0.72f,
-            center = o4
+            radius = w * 0.95f,
+            center = Offset(w * 0.08f, -h * 0.04f)
         )
     }
 }
@@ -182,20 +123,17 @@ fun LiquidGlassSurface(
 ) {
     val c = NadiaTheme.colors
     val shape = RoundedCornerShape(cornerRadius)
-    val fillBrush = Brush.verticalGradient(
+    val fillBrush = Brush.linearGradient(
         colors = if (strong) {
-            listOf(c.glassSurfaceStrong, c.glassSurfaceStrong.copy(alpha = (c.glassSurfaceStrong.alpha - 0.04f).coerceAtLeast(0.84f)))
+            listOf(c.glassSurfaceStrong, c.glassSurface)
         } else {
-            listOf(
-                c.glassSurface,
-                c.glassSurface.copy(alpha = (c.glassSurface.alpha - 0.05f).coerceAtLeast(0.78f))
-            )
+            listOf(c.glassSurface, c.glassSurface.copy(alpha = c.glassSurface.alpha * 0.35f))
         }
     )
     val rimBrush = Brush.linearGradient(
         colors = if (c.isDark) {
             listOf(
-                c.glassBorderHighlight.copy(alpha = 0.22f),
+                c.glassBorderHighlight.copy(alpha = 0.55f),
                 c.glassBorder,
                 c.glassBorder.copy(alpha = 0.08f)
             )
@@ -367,13 +305,13 @@ fun GlassSettingsButton(
     val haptics = LocalHapticFeedback.current
     LiquidGlassSurface(
         modifier = modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .size(46.dp)
+            .clip(CircleShape)
             .clickable {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             },
-        cornerRadius = 16.dp,
+        cornerRadius = 999.dp,
         strong = true
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -390,7 +328,8 @@ fun GlassSettingsButton(
 data class LiquidNavItem(
     val id: String,
     val label: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val emoji: String = ""
 )
 
 /**
@@ -410,7 +349,7 @@ fun LiquidGlassBottomBar(
 ) {
     val c = NadiaTheme.colors
     val haptics = LocalHapticFeedback.current
-    val barShape = RoundedCornerShape(28.dp)
+    val barShape = RoundedCornerShape(999.dp)
     val selectedIndex = items.indexOfFirst { it.id == selectedId }
 
     val rimBrush = Brush.linearGradient(
@@ -429,12 +368,11 @@ fun LiquidGlassBottomBar(
         }
     )
 
-    val barFill = Brush.verticalGradient(
-        colors = if (c.isDark) {
-            listOf(c.surface.copy(alpha = 0.88f), c.background.copy(alpha = 0.92f))
-        } else {
-            listOf(Color.White.copy(alpha = 0.86f), c.background.copy(alpha = 0.88f))
-        }
+    val barFill = Brush.linearGradient(
+        colors = listOf(
+            c.glassSurfaceStrong.copy(alpha = if (c.isDark) 0.30f else 0.72f),
+            c.glassSurface.copy(alpha = if (c.isDark) 0.16f else 0.55f)
+        )
     )
 
     val addButtonScale by animateFloatAsState(
@@ -446,21 +384,21 @@ fun LiquidGlassBottomBar(
         label = "addScale"
     )
     val addGradientBrush = Brush.linearGradient(
-        colors = listOf(c.accent, c.accentDeep)
+        colors = listOf(c.accentDeep, c.accent)
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         // Frosted 3-slot capsule bar (matches nadia_redesign_v2.html)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(78.dp)
+                .height(72.dp)
                 .clip(barShape)
                 .background(barFill, barShape)
                 .border(width = 0.6.dp, brush = rimBrush, shape = barShape)
@@ -548,8 +486,8 @@ fun LiquidGlassBottomBar(
         // Elevated circular gradient `+` button (floats outside capsule without clipping)
         Box(
             modifier = Modifier
-                .offset(y = (-18).dp)
-                .size(66.dp)
+                .offset(y = (-13).dp)
+                .size(58.dp)
                 .scale(addButtonScale)
                 .clip(CircleShape)
                 .background(addGradientBrush, CircleShape)
@@ -574,7 +512,7 @@ fun LiquidGlassBottomBar(
                 imageVector = Icons.Filled.Add,
                 contentDescription = "إضافة",
                 tint = Color.White,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(30.dp)
             )
         }
     }
@@ -611,20 +549,28 @@ private fun NavTabSlot(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = item.icon,
-            contentDescription = item.label,
-            tint = tint,
-            modifier = Modifier
-                .size(27.dp)
-                .scale(iconScale)
-        )
+        if (item.emoji.isNotBlank()) {
+            Text(
+                text = item.emoji,
+                fontSize = 23.sp,
+                modifier = Modifier.scale(iconScale)
+            )
+        } else {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = item.label,
+                tint = tint,
+                modifier = Modifier
+                    .size(24.dp)
+                    .scale(iconScale)
+            )
+        }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = item.label,
             color = tint,
-            fontSize = 16.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
@@ -1099,5 +1045,318 @@ fun FrostedCircularIconButton(
             tint = tint,
             modifier = Modifier.size(iconSize)
         )
+    }
+}
+/**
+ * Pencil-sketch drawing for a dish, drawn in code from the dish name/character
+ * (v13: no food emojis). Hand-drawn feel: double offset stroke + light hatching.
+ */
+@Composable
+fun DishSketch(
+    title: String,
+    modifier: Modifier = Modifier,
+    tint: Color = NadiaTheme.colors.textPrimary
+) {
+    val kind = remember(title) {
+        val t = title.lowercase()
+        when {
+            listOf("ورق عنب", "محشي", "vine", "weinbl", "виноград").any { t.contains(it) } -> "rolls"
+            listOf("بسبوسة", "كنافة", "حلاوة", "حلو", "كيك", "بقلاوة", "أم علي", "cake", "kuchen", "торт").any { t.contains(it) } -> "cake"
+            listOf("سمك", "fish", "fisch", "рыб").any { t.contains(it) } -> "fish"
+            listOf("ملوخية", "شوربة", "عدس", "بصارة", "soup", "suppe", "суп").any { t.contains(it) } -> "bowl"
+            listOf("فراخ", "دجاج", "chicken", "hähnchen", "куриц").any { t.contains(it) } -> "chicken"
+            listOf("سلطة", "salad", "salat", "салат").any { t.contains(it) } -> "salad"
+            listOf("عيش", "خبز", "bread", "brot", "хлеб").any { t.contains(it) } -> "bread"
+            listOf("مكرونة", "كشري", "pasta", "nudel", "паст").any { t.contains(it) } -> "pasta"
+            listOf("طاجن", "فتة", "لحمة", "كفتة", "meat", "fleisch", "мяс").any { t.contains(it) } -> "pot"
+            else -> "cloche"
+        }
+    }
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val s = minOf(w, h)
+        val ox = (w - s) / 2f
+        val oy = (h - s) / 2f
+        fun x(v: Float) = ox + s * v
+        fun y(v: Float) = oy + s * v
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = s * 0.026f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round
+        )
+        fun path(block: androidx.compose.ui.graphics.Path.() -> Unit) =
+            androidx.compose.ui.graphics.Path().apply(block)
+        fun sketchPath(p: androidx.compose.ui.graphics.Path) {
+            // pencil double-line: faint offset copy under the main stroke
+            drawContext.canvas.save()
+            drawContext.canvas.translate(s * 0.012f, s * 0.010f)
+            drawPath(p, tint.copy(alpha = 0.30f), style = stroke)
+            drawContext.canvas.restore()
+            drawPath(p, tint.copy(alpha = 0.92f), style = stroke)
+        }
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float, alpha: Float = 0.92f) {
+            drawLine(tint.copy(alpha = alpha), Offset(x(x1), y(y1)), Offset(x(x2), y(y2)), stroke.width, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        fun steam(cx: Float, top: Float) {
+            sketchPath(path {
+                moveTo(x(cx), y(top + 0.16f))
+                cubicTo(x(cx + 0.05f), y(top + 0.10f), x(cx - 0.05f), y(top + 0.06f), x(cx + 0.01f), y(top))
+            })
+        }
+        when (kind) {
+            "rolls" -> {
+                // stacked stuffed rolls on a plate
+                line(0.10f, 0.84f, 0.90f, 0.84f)
+                sketchPath(path { moveTo(x(0.16f), y(0.84f)); quadraticTo(x(0.50f), y(0.94f), x(0.84f), y(0.84f)) })
+                listOf(0.30f, 0.50f, 0.70f).forEach { cx ->
+                    sketchPath(path {
+                        moveTo(x(cx - 0.11f), y(0.66f)); quadraticTo(x(cx), y(0.56f), x(cx + 0.11f), y(0.66f))
+                        quadraticTo(x(cx), y(0.74f), x(cx - 0.11f), y(0.66f))
+                    })
+                }
+                listOf(0.40f, 0.60f).forEach { cx ->
+                    sketchPath(path {
+                        moveTo(x(cx - 0.11f), y(0.50f)); quadraticTo(x(cx), y(0.40f), x(cx + 0.11f), y(0.50f))
+                        quadraticTo(x(cx), y(0.58f), x(cx - 0.11f), y(0.50f))
+                    })
+                }
+                steam(0.42f, 0.10f); steam(0.60f, 0.08f)
+            }
+            "cake" -> {
+                line(0.12f, 0.86f, 0.88f, 0.86f)
+                sketchPath(path {
+                    moveTo(x(0.22f), y(0.82f)); lineTo(x(0.22f), y(0.52f))
+                    quadraticTo(x(0.50f), y(0.42f), x(0.78f), y(0.52f)); lineTo(x(0.78f), y(0.82f))
+                })
+                sketchPath(path {
+                    moveTo(x(0.22f), y(0.64f))
+                    quadraticTo(x(0.36f), y(0.74f), x(0.50f), y(0.64f))
+                    quadraticTo(x(0.64f), y(0.74f), x(0.78f), y(0.64f))
+                })
+                drawCircle(tint.copy(alpha = 0.92f), s * 0.045f, Offset(x(0.50f), y(0.40f)), style = stroke)
+                sketchPath(path { moveTo(x(0.50f), y(0.36f)); quadraticTo(x(0.56f), y(0.28f), x(0.64f), y(0.27f)) })
+                line(0.34f, 0.76f, 0.40f, 0.70f, 0.45f); line(0.58f, 0.76f, 0.64f, 0.70f, 0.45f)
+            }
+            "fish" -> {
+                sketchPath(path {
+                    moveTo(x(0.14f), y(0.52f))
+                    quadraticTo(x(0.42f), y(0.26f), x(0.70f), y(0.44f))
+                    lineTo(x(0.88f), y(0.30f)); quadraticTo(x(0.84f), y(0.52f), x(0.88f), y(0.74f))
+                    lineTo(x(0.70f), y(0.60f))
+                    quadraticTo(x(0.42f), y(0.78f), x(0.14f), y(0.52f))
+                })
+                drawCircle(tint.copy(alpha = 0.92f), s * 0.028f, Offset(x(0.28f), y(0.48f)))
+                sketchPath(path { moveTo(x(0.38f), y(0.38f)); quadraticTo(x(0.32f), y(0.52f), x(0.38f), y(0.66f)) })
+                line(0.52f, 0.42f, 0.58f, 0.52f, 0.45f); line(0.58f, 0.42f, 0.64f, 0.52f, 0.45f)
+                line(0.16f, 0.88f, 0.84f, 0.88f, 0.55f)
+            }
+            "bowl" -> {
+                steam(0.40f, 0.08f); steam(0.58f, 0.06f)
+                sketchPath(path {
+                    moveTo(x(0.14f), y(0.46f)); quadraticTo(x(0.50f), y(0.56f), x(0.86f), y(0.46f))
+                    quadraticTo(x(0.82f), y(0.78f), x(0.50f), y(0.80f))
+                    quadraticTo(x(0.18f), y(0.78f), x(0.14f), y(0.46f))
+                })
+                line(0.36f, 0.88f, 0.64f, 0.88f)
+                sketchPath(path { moveTo(x(0.66f), y(0.30f)); lineTo(x(0.86f), y(0.14f)) })
+                drawCircle(tint.copy(alpha = 0.92f), s * 0.05f, Offset(x(0.88f), y(0.12f)), style = stroke)
+            }
+            "chicken" -> {
+                sketchPath(path {
+                    moveTo(x(0.24f), y(0.70f))
+                    quadraticTo(x(0.16f), y(0.40f), x(0.46f), y(0.34f))
+                    quadraticTo(x(0.78f), y(0.30f), x(0.80f), y(0.56f))
+                    quadraticTo(x(0.80f), y(0.76f), x(0.52f), y(0.78f))
+                    quadraticTo(x(0.32f), y(0.80f), x(0.24f), y(0.70f))
+                })
+                sketchPath(path {
+                    moveTo(x(0.38f), y(0.52f)); quadraticTo(x(0.52f), y(0.42f), x(0.64f), y(0.52f))
+                    quadraticTo(x(0.52f), y(0.64f), x(0.38f), y(0.52f))
+                })
+                line(0.72f, 0.72f, 0.86f, 0.86f)
+                drawCircle(tint.copy(alpha = 0.92f), s * 0.04f, Offset(x(0.89f), y(0.89f)), style = stroke)
+                line(0.14f, 0.90f, 0.70f, 0.90f, 0.55f)
+            }
+            "salad" -> {
+                sketchPath(path {
+                    moveTo(x(0.14f), y(0.54f)); quadraticTo(x(0.50f), y(0.62f), x(0.86f), y(0.54f))
+                    quadraticTo(x(0.80f), y(0.82f), x(0.50f), y(0.84f))
+                    quadraticTo(x(0.20f), y(0.82f), x(0.14f), y(0.54f))
+                })
+                listOf(0.32f, 0.50f, 0.68f).forEach { cx ->
+                    sketchPath(path {
+                        moveTo(x(cx), y(0.52f))
+                        quadraticTo(x(cx - 0.10f), y(0.34f), x(cx), y(0.24f))
+                        quadraticTo(x(cx + 0.10f), y(0.34f), x(cx), y(0.52f))
+                    })
+                }
+                line(0.38f, 0.90f, 0.62f, 0.90f)
+            }
+            "bread" -> {
+                sketchPath(path {
+                    moveTo(x(0.16f), y(0.76f)); lineTo(x(0.16f), y(0.52f))
+                    quadraticTo(x(0.16f), y(0.30f), x(0.50f), y(0.30f))
+                    quadraticTo(x(0.84f), y(0.30f), x(0.84f), y(0.52f)); lineTo(x(0.84f), y(0.76f))
+                    close()
+                })
+                listOf(0.34f, 0.50f, 0.66f).forEach { cx ->
+                    sketchPath(path { moveTo(x(cx - 0.05f), y(0.48f)); quadraticTo(x(cx), y(0.42f), x(cx + 0.05f), y(0.48f)) })
+                }
+                line(0.12f, 0.86f, 0.88f, 0.86f, 0.55f)
+            }
+            "pasta" -> {
+                sketchPath(path {
+                    moveTo(x(0.14f), y(0.52f)); quadraticTo(x(0.50f), y(0.60f), x(0.86f), y(0.52f))
+                    quadraticTo(x(0.80f), y(0.82f), x(0.50f), y(0.84f))
+                    quadraticTo(x(0.20f), y(0.82f), x(0.14f), y(0.52f))
+                })
+                listOf(0.34f, 0.48f, 0.62f).forEach { cx ->
+                    sketchPath(path {
+                        moveTo(x(cx), y(0.50f))
+                        cubicTo(x(cx - 0.08f), y(0.38f), x(cx + 0.08f), y(0.34f), x(cx), y(0.24f))
+                    })
+                }
+                line(0.70f, 0.34f, 0.88f, 0.16f); line(0.76f, 0.38f, 0.92f, 0.22f)
+                line(0.38f, 0.90f, 0.62f, 0.90f)
+            }
+            "pot" -> {
+                steam(0.42f, 0.06f); steam(0.58f, 0.04f)
+                sketchPath(path {
+                    moveTo(x(0.22f), y(0.40f)); lineTo(x(0.78f), y(0.40f))
+                    quadraticTo(x(0.80f), y(0.78f), x(0.62f), y(0.82f))
+                    lineTo(x(0.38f), y(0.82f))
+                    quadraticTo(x(0.20f), y(0.78f), x(0.22f), y(0.40f))
+                })
+                line(0.14f, 0.48f, 0.22f, 0.48f); line(0.78f, 0.48f, 0.86f, 0.48f)
+                sketchPath(path { moveTo(x(0.30f), y(0.56f)); quadraticTo(x(0.50f), y(0.62f), x(0.70f), y(0.56f)) })
+                line(0.30f, 0.90f, 0.70f, 0.90f, 0.55f)
+            }
+            else -> {
+                // serving cloche
+                sketchPath(path {
+                    moveTo(x(0.16f), y(0.68f))
+                    quadraticTo(x(0.20f), y(0.34f), x(0.50f), y(0.32f))
+                    quadraticTo(x(0.80f), y(0.34f), x(0.84f), y(0.68f))
+                })
+                drawCircle(tint.copy(alpha = 0.92f), s * 0.04f, Offset(x(0.50f), y(0.26f)), style = stroke)
+                line(0.10f, 0.76f, 0.90f, 0.76f)
+                line(0.30f, 0.86f, 0.70f, 0.86f, 0.55f)
+                sketchPath(path { moveTo(x(0.34f), y(0.52f)); quadraticTo(x(0.38f), y(0.42f), x(0.46f), y(0.40f)) })
+            }
+        }
+    }
+}
+
+/**
+ * Calm liquid-glass recording blob (v13): morphing glass orb + soft halo,
+ * scaling gently with the live voice level. One calm gradient only.
+ */
+@Composable
+fun RecordingBlob(
+    level: Float,
+    isRecording: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
+) {
+    val c = NadiaTheme.colors
+    val infinite = rememberInfiniteTransition(label = "blob")
+    val morph by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "blobMorph"
+    )
+    val breathe by infinite.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "blobHalo"
+    )
+    val voiceScale by animateFloatAsState(
+        targetValue = if (isRecording) 1f + level.coerceIn(0f, 1f) * 0.16f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "blobVoice"
+    )
+    Box(
+        modifier = modifier.size(230.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        // soft halo
+        Box(
+            modifier = Modifier
+                .size(190.dp)
+                .scale(breathe * voiceScale)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            c.accent.copy(alpha = if (isRecording) 0.42f else 0.28f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        Canvas(
+            modifier = Modifier
+                .size(158.dp)
+                .scale(voiceScale)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClick
+                )
+        ) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val r = size.minDimension / 2f
+            val blob = androidx.compose.ui.graphics.Path()
+            val steps = 72
+            for (i in 0..steps) {
+                val a = (i.toFloat() / steps) * 2f * PI.toFloat()
+                val wobble = 1f +
+                    0.055f * sin(3f * a + morph) +
+                    0.040f * sin(2f * a - morph * 1.3f)
+                val px = cx + r * wobble * cos(a)
+                val py = cy + r * wobble * sin(a)
+                if (i == 0) blob.moveTo(px, py) else blob.lineTo(px, py)
+            }
+            blob.close()
+            drawPath(
+                path = blob,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.55f),
+                        Color.White.copy(alpha = 0.10f),
+                        c.accentDeep,
+                        c.accent
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, size.height)
+                )
+            )
+            drawPath(
+                path = blob,
+                color = Color.White.copy(alpha = 0.55f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f)
+            )
+            // glass shine, upper start
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = 0.75f), Color.Transparent),
+                    center = Offset(cx - r * 0.38f, cy - r * 0.45f),
+                    radius = r * 0.55f
+                ),
+                radius = r * 0.55f,
+                center = Offset(cx - r * 0.38f, cy - r * 0.45f)
+            )
+        }
+        Text(text = "🎙️", fontSize = 52.sp)
     }
 }

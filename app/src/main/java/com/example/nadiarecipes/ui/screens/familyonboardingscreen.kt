@@ -3,6 +3,7 @@ import androidx.compose.ui.draw.clip
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,19 +80,7 @@ fun FamilyOnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            val onboardingIconRes = when (c.mode) {
-                AppThemeMode.PEARL -> R.drawable.splash_icon_terracotta
-                AppThemeMode.SUNSET -> R.drawable.splash_icon_sage
-                AppThemeMode.OBSIDIAN -> R.drawable.splash_icon_espresso
-            }
-            Image(
-                painter = painterResource(id = onboardingIconRes),
-                contentDescription = s.appName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(150.dp)
-                    .clip(RoundedCornerShape(44.dp))
-            )
+            // No pot icon on entry (v13) — title only.
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = s.appName,
@@ -104,8 +93,7 @@ fun FamilyOnboardingScreen(
 
             LiquidGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 28.dp,
-                strong = true
+                cornerRadius = 26.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -258,9 +246,8 @@ fun shareFamilyInvite(context: Context, familyCode: String, userName: String) {
     context.startActivity(Intent.createChooser(intent, "إرسال دعوة العيلة"))
 }
 /**
- * Role selection — redesign v2 "انت مين؟" screen.
- * Shown once after joining the family (and once for existing users who
- * never picked a role). Picking "mom" unlocks the dedication on Home/More.
+ * Role selection — v13 entry screen "انت مين؟".
+ * Shown once on entry. Picking mom shows the dedication; then tap دخول.
  */
 @Composable
 fun RoleSelectionScreen(
@@ -268,43 +255,77 @@ fun RoleSelectionScreen(
 ) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
+    var selected by remember { mutableStateOf<String?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LiquidGlassBackdrop(animated = true)
+        LiquidGlassBackdrop(animated = false)
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .padding(horizontal = 22.dp, vertical = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = s.roleTitle,
-                fontSize = 34.sp,
-                lineHeight = 42.sp,
+                text = s.appName,
+                fontSize = 36.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = c.textPrimary
+                color = c.textPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = s.roleSubtitle,
+                text = s.roleTitle,
                 fontSize = 21.sp,
-                lineHeight = 32.sp,
-                color = c.textSecondary
+                fontWeight = FontWeight.Bold,
+                color = c.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(26.dp))
 
-            RoleOption(emoji = "👩‍🍳", title = s.roleMom, subtitle = s.roleMomSubtitle) {
-                onRoleSelected("mom")
+            RoleOption(emoji = "👩‍🍳", title = s.roleMom, selected = selected == "mom") { selected = "mom" }
+            RoleOption(emoji = "👨‍🍳", title = s.roleDad, selected = selected == "dad") { selected = "dad" }
+            RoleOption(emoji = "🧑‍🤝‍🧑", title = s.roleSiblings, selected = selected == "sib") { selected = "sib" }
+            RoleOption(emoji = "🙋", title = s.roleOther, selected = selected == "other") { selected = "other" }
+
+            if (selected == "mom") {
+                Text(
+                    text = s.dedicationText,
+                    fontSize = 17.5.sp,
+                    lineHeight = 32.sp,
+                    color = c.textPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 18.dp)
+                )
             }
-            RoleOption(emoji = "👨", title = s.roleDad, subtitle = "") {
-                onRoleSelected("dad")
-            }
-            RoleOption(emoji = "🧑", title = s.roleSiblings, subtitle = "") {
-                onRoleSelected("sib")
-            }
-            RoleOption(emoji = "👤", title = s.roleOther, subtitle = "") {
-                onRoleSelected("other")
+
+            if (selected != null) {
+                Spacer(modifier = Modifier.height(20.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.linearGradient(
+                                listOf(c.accentDeep, c.accent)
+                            )
+                        )
+                        .clickable { onRoleSelected(selected!!) }
+                        .padding(vertical = 18.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = s.startButton,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = c.onAccent
+                    )
+                }
             }
         }
     }
@@ -314,40 +335,35 @@ fun RoleSelectionScreen(
 private fun RoleOption(
     emoji: String,
     title: String,
-    subtitle: String,
+    selected: Boolean,
     onClick: () -> Unit
 ) {
     val c = NadiaTheme.colors
     LiquidGlassSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .padding(bottom = 11.dp)
+            .clip(RoundedCornerShape(26.dp))
             .clickable(onClick = onClick),
-        cornerRadius = 24.dp,
-        strong = true
+        cornerRadius = 26.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 20.dp),
+                .padding(horizontal = 18.dp, vertical = 19.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(text = emoji, fontSize = 30.sp)
-            Column {
-                Text(
-                    text = title,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = c.textPrimary
-                )
-                if (subtitle.isNotBlank()) {
-                    Text(
-                        text = subtitle,
-                        fontSize = 16.sp,
-                        color = c.textSecondary
-                    )
-                }
+            Text(text = emoji, fontSize = 31.sp)
+            Text(
+                text = title,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = c.textPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            if (selected) {
+                Text(text = "✓", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = c.accent)
             }
         }
     }

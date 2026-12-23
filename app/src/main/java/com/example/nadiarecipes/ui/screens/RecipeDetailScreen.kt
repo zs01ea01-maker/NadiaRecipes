@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.nadiarecipes.data.model.Recipe
+import com.example.nadiarecipes.ui.components.DishSketch
 import com.example.nadiarecipes.ui.components.FrostedCircularIconButton
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
@@ -84,7 +85,7 @@ import kotlin.math.sin
 private val EmeraldDark: Color @Composable get() = NadiaTheme.colors.textPrimary
 private val EmeraldSecondary: Color @Composable get() = NadiaTheme.colors.textSecondary
 private val EmeraldMuted: Color @Composable get() = NadiaTheme.colors.textMuted
-private val EmeraldButton: Color @Composable get() = NadiaTheme.colors.accentDeep
+private val EmeraldButton: Color @Composable get() = NadiaTheme.colors.accent
 private val HeartRed: Color @Composable get() = NadiaTheme.colors.heartRed
 
 private val ARABIC_DIACRITICS_REGEX = Regex("[\\u064B-\\u065F\\u0670]")
@@ -201,9 +202,9 @@ private fun DetailGlassCard(
 ) {
     LiquidGlassSurface(
         modifier = modifier.fillMaxWidth(),
-        cornerRadius = 24.dp
+        cornerRadius = 26.dp
     ) {
-        Column(modifier = Modifier.padding(18.dp), content = content)
+        Column(modifier = Modifier.padding(horizontal = 19.dp, vertical = 19.dp), content = content)
     }
 }
 
@@ -431,7 +432,16 @@ fun RecipeDetailScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = {},
+                    title = {
+                        Text(
+                            text = displayRecipe.title,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EmeraldDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     navigationIcon = {
                         FrostedCircularIconButton(
                             icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -480,103 +490,52 @@ fun RecipeDetailScreen(
                     .padding(innerPadding)
                     .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 40.dp)
+                contentPadding = PaddingValues(22.dp, 12.dp, 22.dp, 124.dp)
             ) {
-                // Hero card like the preview: big emoji, centered title, chips
+                // Hero (v13): big pencil sketch, centered title, author, meta line
                 item {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        NadiaTheme.colors.accentSoft,
-                                        NadiaTheme.colors.backgroundOrbSecondary
-                                    )
-                                )
-                            )
-                            .border(1.dp, NadiaTheme.colors.glassBorder, RoundedCornerShape(28.dp))
-                            .padding(horizontal = 18.dp, vertical = 22.dp)
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(text = recipeEmoji(displayRecipe.title), fontSize = 64.sp)
+                        DishSketch(title = displayRecipe.title, modifier = Modifier.size(158.dp))
+                        Text(
+                            text = displayRecipe.title,
+                            fontSize = 34.sp,
+                            lineHeight = 42.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EmeraldDark,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        if (recipeAuthor.isNotBlank()) {
                             Text(
-                                text = displayRecipe.title,
-                                fontSize = 30.sp,
-                                lineHeight = 38.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = EmeraldDark,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                text = "${s.addedByPrefix} $recipeAuthor",
+                                fontSize = 16.sp,
+                                color = EmeraldSecondary
                             )
-                            if (recipeAuthor.isNotBlank()) {
-                                Text(
-                                    text = "${s.addedByPrefix} $recipeAuthor",
-                                    fontSize = 16.sp,
-                                    color = EmeraldSecondary
+                        }
+                        if (isTranslating) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    strokeWidth = 2.dp,
+                                    color = EmeraldButton
                                 )
-                            }
-                            if (isTranslating) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(13.dp),
-                                        strokeWidth = 2.dp,
-                                        color = EmeraldButton
-                                    )
-                                    Text(text = "جارٍ الترجمة...", fontSize = 12.sp, color = EmeraldSecondary)
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(NadiaTheme.colors.accentSoft)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "${displayRecipe.ingredients.size} ${s.ingredientsWord}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = EmeraldButton
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(NadiaTheme.colors.accentSoft)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "${displayRecipe.steps.size} ${s.stepsTitle}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = EmeraldButton
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(NadiaTheme.colors.accentSoft)
-                                        .clickable { onFavoriteToggle(recipe) }
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (recipe.isFavorite) "❤️ ${s.favoritesTitle}" else "🤍 ${s.favoritesTitle}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = EmeraldButton
-                                    )
-                                }
+                                Text(text = "جارٍ الترجمة...", fontSize = 12.sp, color = EmeraldSecondary)
                             }
                         }
+                        Text(
+                            text = "${displayRecipe.ingredients.size} ${s.ingredientsWord} · ${displayRecipe.steps.size} ${s.stepsTitle}",
+                            fontSize = 15.sp,
+                            color = EmeraldSecondary,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)
+                        )
                     }
                 }
                 // Clean inline waveform audio player (matches all 3 approved mockups)
@@ -584,8 +543,7 @@ fun RecipeDetailScreen(
                     item {
                         LiquidGlassSurface(
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = 22.dp,
-                            strong = true
+                            cornerRadius = 26.dp
                         ) {
                             Row(
                                 modifier = Modifier
@@ -596,13 +554,13 @@ fun RecipeDetailScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(52.dp)
+                                        .size(58.dp)
                                         .clip(CircleShape)
                                         .background(
                                             Brush.linearGradient(
                                                 listOf(
-                                                    NadiaTheme.colors.accent,
-                                                    NadiaTheme.colors.accentSecondary
+                                                    NadiaTheme.colors.accentDeep,
+                                                    NadiaTheme.colors.accent
                                                 )
                                             )
                                         )
@@ -659,28 +617,12 @@ fun RecipeDetailScreen(
                 // Ingredients — READ-ONLY (no checkbox, no tap, no strike-through)
                 item {
                     DetailGlassCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .background(EmeraldButton.copy(alpha = 0.14f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Filled.RestaurantMenu,
-                                    contentDescription = null,
-                                    tint = EmeraldButton,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                s.ingredientsTitle,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 24.sp,
-                                color = EmeraldDark
-                            )
-                        }
+Text(
+                            s.ingredientsTitle,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 20.sp,
+                            color = EmeraldDark
+                        )
                         Spacer(modifier = Modifier.height(12.dp))
                         if (displayRecipe.ingredients.isEmpty()) {
                             Text("لا توجد مكونات مسجلة بعد.", color = EmeraldSecondary, fontSize = 14.sp)
@@ -695,7 +637,7 @@ fun RecipeDetailScreen(
                                     Text(
                                         ingredient.name,
                                         modifier = Modifier.weight(1f),
-                                        fontSize = 18.sp,
+                                        fontSize = 16.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = EmeraldDark
                                     )
@@ -705,8 +647,8 @@ fun RecipeDetailScreen(
                                     val qtyText = if (qtyParts.isNotEmpty()) qtyParts.joinToString(" ") else s.toTasteLabel
                                     Text(
                                         qtyText,
-                                        fontSize = 13.sp,
-                                        color = EmeraldButton,
+                                        fontSize = 16.5.sp,
+                                        color = EmeraldSecondary,
                                         fontWeight = FontWeight.SemiBold,
                                         fontStyle = if (qtyText == s.toTasteLabel) FontStyle.Italic else FontStyle.Normal
                                     )
@@ -719,28 +661,12 @@ fun RecipeDetailScreen(
                 // Steps — interactive checkbox + strike-through + tappable ingredient links
                 item {
                     DetailGlassCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .background(EmeraldButton.copy(alpha = 0.14f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Filled.FormatListNumbered,
-                                    contentDescription = null,
-                                    tint = EmeraldButton,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                s.stepsTitle,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 24.sp,
-                                color = EmeraldDark
-                            )
-                        }
+Text(
+                            s.stepsTitle,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 20.sp,
+                            color = EmeraldDark
+                        )
                         Spacer(modifier = Modifier.height(12.dp))
                         if (displayRecipe.steps.isEmpty()) {
                             Text("لا توجد خطوات مسجلة بعد.", color = EmeraldSecondary, fontSize = 14.sp)
@@ -772,9 +698,18 @@ fun RecipeDetailScreen(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(NadiaTheme.colors.accent),
+                                                .size(29.dp)
+                                                .clip(RoundedCornerShape(9.dp))
+                                                .background(
+                                                    if (isChecked) NadiaTheme.colors.accent
+                                                    else Color.Transparent
+                                                )
+                                                .border(
+                                                    2.5.dp,
+                                                    if (isChecked) NadiaTheme.colors.accent
+                                                    else NadiaTheme.colors.textMuted,
+                                                    RoundedCornerShape(9.dp)
+                                                ),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             if (isChecked) {
@@ -782,21 +717,14 @@ fun RecipeDetailScreen(
                                                     Icons.Filled.Check,
                                                     contentDescription = null,
                                                     tint = NadiaTheme.colors.onAccent,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = "${index + 1}",
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = NadiaTheme.colors.onAccent
+                                                    modifier = Modifier.size(17.dp)
                                                 )
                                             }
                                         }
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Text(
                                             text = linkedText,
-                                            fontSize = 18.sp,
+                                            fontSize = 17.5.sp,
                                             color = if (isChecked) EmeraldMuted else EmeraldDark,
                                             lineHeight = 28.sp,
                                             modifier = Modifier.weight(1f),
@@ -812,47 +740,30 @@ fun RecipeDetailScreen(
                 if (recipe.notes.isNotBlank()) {
                     item {
                         DetailGlassCard {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = EmeraldButton)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("ملاحظات ماما", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = EmeraldDark)
-                            }
+                            Text(s.secretTitle, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = EmeraldDark)
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text(displayRecipe.notes ?: "", fontSize = 17.sp, color = EmeraldSecondary, lineHeight = 27.sp)
+                            Text(displayRecipe.notes ?: "", fontSize = 17.5.sp, color = EmeraldDark, lineHeight = 30.sp)
                         }
                     }
                 }
 
                 if (recipe.transcript.isNotBlank()) {
                     item {
-                        DetailGlassCard(
-                            modifier = Modifier.clickable { transcriptExpanded = !transcriptExpanded }
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Filled.Description, contentDescription = null, tint = EmeraldButton)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("النص الأصلي", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
-                                }
-                                Icon(
-                                    if (transcriptExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                    contentDescription = null,
-                                    tint = EmeraldDark
-                                )
-                            }
-                            AnimatedVisibility(visible = transcriptExpanded) {
-                                Text(
-                                    recipe.transcript,
-                                    fontSize = 14.sp,
-                                    color = EmeraldSecondary,
-                                    lineHeight = 22.sp,
-                                    modifier = Modifier.padding(top = 10.dp)
-                                )
-                            }
+                        DetailGlassCard {
+                            Text(
+                                text = "● ${s.wordsOf} ${recipeAuthor.ifBlank { s.roleMom.removePrefix("أنا ") }}",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 20.sp,
+                                color = EmeraldDark
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                recipe.transcript,
+                                fontSize = 18.5.sp,
+                                color = EmeraldDark,
+                                lineHeight = 36.sp,
+                                modifier = Modifier.padding(bottom = 10.dp)
+                            )
                         }
                     }
                 }
