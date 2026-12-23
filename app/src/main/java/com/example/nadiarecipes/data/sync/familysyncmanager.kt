@@ -9,13 +9,16 @@ import com.example.nadiarecipes.data.model.Step
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentChange
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 /**
  * Result of trying to join/enter a family with a username and family code.
@@ -73,10 +76,10 @@ object FamilySyncManager {
     }
 
     fun getFamilyCode(context: Context): String {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_FAMILY_CODE, "")
-            ?.trim()
             .orEmpty()
+        return sanitizeFamilyCode(raw)
     }
 
     fun saveAccount(context: Context, userName: String, familyCode: String) {
@@ -140,11 +143,30 @@ object FamilySyncManager {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_ONBOARDED, false)
+            .remove(KEY_FAMILY_CODE)
+            .remove(KEY_USER_NAME)
             .apply()
     }
 
+    /**
+     * Normalizes family codes identically on onboarding and every Firestore/Room read & write:
+     * - Converts Arabic-Indic (٠-٩) and Persian (۰-۹) digits to ASCII (0-9)
+     * - Trims, uppercases (Locale.ROOT), and removes spaces, hyphens, and punctuation
+     */
     fun sanitizeFamilyCode(raw: String): String {
-        return raw.trim().uppercase().replace(Regex("[^A-Z0-9-]"), "")
+        val asciiDigits = buildString(raw.length) {
+            for (ch in raw) {
+                when (ch) {
+                    in '\u0660'..'\u0669' -> append(('0'.code + (ch.code - '\u0660'.code)).toChar())
+                    in '\u06F0'..'\u06F9' -> append(('0'.code + (ch.code - '\u06F0'.code)).toChar())
+                    else -> append(ch)
+                }
+            }
+        }
+        return asciiDigits
+            .trim()
+            .uppercase(Locale.ROOT)
+            .replace(Regex("[^A-Z0-9]"), "")
     }
 
     /** Normalized document key for checking unique usernames inside a family. */
@@ -241,12 +263,19 @@ object FamilySyncManager {
 
     suspend fun pushRecipe(context: Context, recipe: Recipe): Result<Unit> =
         withContext(Dispatchers.IO) {
-            val familyCode = getFamilyCode(context)
-            if (familyCode.isBlank() || !isFirebaseAvailable(context)) {
+            val familyCode = getFamilyCode(context).ifBlank { sanitizeFamilyCode(recipe.familyCode) }
+            if (!isFirebaseAvailable(context)) {
                 return@withContext Result.success(Unit)
             }
+            if (familyCode.isBlank()) {
+                val err = IllegalStateException("Family code is empty; cannot push recipe ${recipe.id}")
+                Log.e(TAG, err.message ?: "Family code is empty")
+                return@withContext Result.failure(err)
+            }
             if (!ensureSignedIn(context)) {
-                return@withContext Result.failure(IllegalStateException("Firebase auth unavailable"))
+                val err = IllegalStateException("Firebase auth unavailable")
+                Log.e(TAG, "pushRecipe auth failed for ${recipe.id}")
+                return@withContext Result.failure(err)
             }
 
             try {
@@ -291,13 +320,16 @@ object FamilySyncManager {
                     "familyCode" to familyCode,
                     "addedBy" to addedBy,
                     "audioChunkCount" to audioChunkCount,
+                    "createdAt" to recipe.createdAt,
+                    "deleted" to false,
                     "updatedAt" to System.currentTimeMillis()
                 )
 
                 recipeRef.set(data, SetOptions.merge()).await()
+                Log.i(TAG, "Pushed recipe ${recipe.id} to families/$familyCode/recipes")
                 Result.success(Unit)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to push recipe ${recipe.id}", e)
+                Log.e(TAG, "Failed to push recipe ${recipe.id} to families/$familyCode/recipes", e)
                 Result.failure(e)
             }
         }
@@ -305,11 +337,18 @@ object FamilySyncManager {
     suspend fun deleteRecipe(context: Context, recipeId: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             val familyCode = getFamilyCode(context)
-            if (familyCode.isBlank() || !isFirebaseAvailable(context)) {
+            if (!isFirebaseAvailable(context)) {
                 return@withContext Result.success(Unit)
             }
+            if (familyCode.isBlank()) {
+                val err = IllegalStateException("Family code is empty; cannot delete recipe $recipeId")
+                Log.e(TAG, err.message ?: "Family code is empty")
+                return@withContext Result.failure(err)
+            }
             if (!ensureSignedIn(context)) {
-                return@withContext Result.failure(IllegalStateException("Firebase auth unavailable"))
+                val err = IllegalStateException("Firebase auth unavailable")
+                Log.e(TAG, "deleteRecipe auth failed for $recipeId")
+                return@withContext Result.failure(err)
             }
 
             try {
@@ -324,13 +363,15 @@ object FamilySyncManager {
                     for (doc in chunks.documents) {
                         doc.reference.delete().await()
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed clearing audioChunks for $recipeId", e)
                 }
 
                 recipeRef.delete().await()
+                Log.i(TAG, "Deleted recipe $recipeId from families/$familyCode/recipes")
                 Result.success(Unit)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to delete recipe $recipeId", e)
+                Log.e(TAG, "Failed to delete recipe $recipeId from families/$familyCode/recipes", e)
                 Result.failure(e)
             }
         }
@@ -385,16 +426,120 @@ object FamilySyncManager {
             }
         }
 
+    private fun parseCloudRecipeDoc(
+        context: Context,
+        doc: DocumentSnapshot,
+        familyCode: String
+    ): Triple<Recipe, Int, String>? {
+        return try {
+            if (doc.getBoolean("deleted") == true || doc.getBoolean("isDeleted") == true) {
+                return null
+            }
+            val id = doc.getString("id")?.takeIf { it.isNotBlank() } ?: doc.id
+            val title = doc.getString("title")?.takeIf { it.isNotBlank() } ?: "وصفة"
+            val transcript = doc.getString("transcript") ?: ""
+            val notes = doc.getString("notes") ?: ""
+            val chunkCount = doc.getLong("audioChunkCount")?.toInt() ?: 0
+            val addedBy = doc.getString("addedBy").orEmpty()
+            val createdAt = doc.getLong("createdAt")
+                ?: doc.getLong("updatedAt")
+                ?: System.currentTimeMillis()
+            if (addedBy.isNotBlank()) setRecipeAuthor(context, id, addedBy)
+
+            @Suppress("UNCHECKED_CAST")
+            val rawIngs = doc.get("ingredients") as? List<Map<String, Any?>> ?: emptyList()
+            val ingredients = rawIngs.mapNotNull { map ->
+                val name = (map["name"] as? String)?.trim().orEmpty()
+                if (name.isEmpty()) return@mapNotNull null
+                Ingredient(
+                    name = name,
+                    amount = (map["amount"]?.toString() ?: "حسب الرغبة").ifBlank { "حسب الرغبة" },
+                    unit = map["unit"]?.toString() ?: ""
+                )
+            }
+
+            @Suppress("UNCHECKED_CAST")
+            val rawSteps = doc.get("steps") as? List<Map<String, Any?>> ?: emptyList()
+            val steps = rawSteps.mapIndexedNotNull { idx, map ->
+                val desc = (map["description"] as? String)?.trim().orEmpty()
+                if (desc.isEmpty()) return@mapIndexedNotNull null
+                val order = (map["order"] as? Number)?.toInt() ?: (idx + 1)
+                Step(order = order, description = desc)
+            }.sortedBy { it.order }
+
+            val recipe = Recipe(
+                id = id,
+                title = title,
+                ingredients = ingredients,
+                steps = steps,
+                transcript = transcript,
+                notes = notes,
+                audioFilePath = null,
+                createdAt = createdAt,
+                familyCode = familyCode
+            )
+            Triple(recipe, chunkCount, addedBy)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed parsing cloud recipe ${doc.id}", e)
+            null
+        }
+    }
+
+    /**
+     * Pulls ALL non-deleted recipes in families/{familyCode}/recipes straight from the server
+     * (ignoring addedBy, device uid, and any local cursor/timestamp).
+     */
+    suspend fun fetchAllRecipesOnce(
+        context: Context,
+        rawFamilyCode: String = getFamilyCode(context)
+    ): Result<List<Triple<Recipe, Int, String>>> = withContext(Dispatchers.IO) {
+        val familyCode = sanitizeFamilyCode(rawFamilyCode)
+        if (!isFirebaseAvailable(context)) {
+            return@withContext Result.success(emptyList())
+        }
+        if (familyCode.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("Family code is empty"))
+        }
+        if (!ensureSignedIn(context)) {
+            return@withContext Result.failure(IllegalStateException("Firebase auth unavailable"))
+        }
+        try {
+            val colRef = FirebaseFirestore.getInstance()
+                .collection("families")
+                .document(familyCode)
+                .collection("recipes")
+            val snapshot = try {
+                colRef.get(Source.SERVER).await()
+            } catch (serverErr: Exception) {
+                Log.w(TAG, "Server fetch failed for $familyCode, falling back to default get()", serverErr)
+                colRef.get().await()
+            }
+            val parsed = snapshot.documents.mapNotNull { doc ->
+                parseCloudRecipeDoc(context, doc, familyCode)
+            }
+            Log.i(TAG, "Initial sync pulled ${parsed.size} recipe(s) from families/$familyCode/recipes (fromCache=${snapshot.metadata.isFromCache})")
+            Result.success(parsed)
+        } catch (e: Exception) {
+            Log.e(TAG, "fetchAllRecipesOnce failed for families/$familyCode/recipes", e)
+            Result.failure(e)
+        }
+    }
+
     fun startListening(
         context: Context,
         onRecipesUpdated: (List<Triple<Recipe, Int, String>>) -> Unit,
         onRecipeRemoved: (String) -> Unit = {},
         onMembersUpdated: (List<String>) -> Unit = {},
-        onError: (Exception) -> Unit = {}
+        onError: (Exception) -> Unit = {},
+        explicitFamilyCode: String = getFamilyCode(context)
     ) {
         stopListening()
-        val familyCode = getFamilyCode(context)
+        val familyCode = sanitizeFamilyCode(explicitFamilyCode)
         if (familyCode.isBlank() || !isFirebaseAvailable(context)) return
+
+        if (currentUid() == null) {
+            Log.w(TAG, "startListening called without signed-in FirebaseAuth user for $familyCode")
+        }
 
         val familyRef = FirebaseFirestore.getInstance()
             .collection("families")
@@ -403,72 +548,38 @@ object FamilySyncManager {
         recipesListener = familyRef.collection("recipes")
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.e(TAG, "Recipes listener error", error)
+                    Log.e(TAG, "Recipes listener error for families/$familyCode/recipes", error)
                     onError(error)
                     return@addSnapshotListener
                 }
                 if (snapshot == null) return@addSnapshotListener
 
+                Log.d(TAG, "Recipes snapshot for $familyCode: ${snapshot.size()} docs (fromCache=${snapshot.metadata.isFromCache})")
+
                 for (change in snapshot.documentChanges) {
                     if (change.type == DocumentChange.Type.REMOVED) {
-                        val removedId = change.document.getString("id") ?: change.document.id
+                        val removedId = change.document.getString("id")?.takeIf { it.isNotBlank() } ?: change.document.id
+                        onRecipeRemoved(removedId)
+                    } else if (change.document.getBoolean("deleted") == true || change.document.getBoolean("isDeleted") == true) {
+                        val removedId = change.document.getString("id")?.takeIf { it.isNotBlank() } ?: change.document.id
                         onRecipeRemoved(removedId)
                     }
                 }
 
                 val parsed = snapshot.documents.mapNotNull { doc ->
-                    try {
-                        val id = doc.getString("id") ?: doc.id
-                        val title = doc.getString("title") ?: "وصفة"
-                        val transcript = doc.getString("transcript") ?: ""
-                        val notes = doc.getString("notes") ?: ""
-                        val chunkCount = doc.getLong("audioChunkCount")?.toInt() ?: 0
-                        val addedBy = doc.getString("addedBy").orEmpty()
-                        if (addedBy.isNotBlank()) setRecipeAuthor(context, id, addedBy)
-
-                        @Suppress("UNCHECKED_CAST")
-                        val rawIngs = doc.get("ingredients") as? List<Map<String, Any?>> ?: emptyList()
-                        val ingredients = rawIngs.mapNotNull { map ->
-                            val name = (map["name"] as? String)?.trim().orEmpty()
-                            if (name.isEmpty()) return@mapNotNull null
-                            Ingredient(
-                                name = name,
-                                amount = (map["amount"]?.toString() ?: "حسب الرغبة").ifBlank { "حسب الرغبة" },
-                                unit = map["unit"]?.toString() ?: ""
-                            )
-                        }
-
-                        @Suppress("UNCHECKED_CAST")
-                        val rawSteps = doc.get("steps") as? List<Map<String, Any?>> ?: emptyList()
-                        val steps = rawSteps.mapIndexedNotNull { idx, map ->
-                            val desc = (map["description"] as? String)?.trim().orEmpty()
-                            if (desc.isEmpty()) return@mapIndexedNotNull null
-                            val order = (map["order"] as? Number)?.toInt() ?: (idx + 1)
-                            Step(order = order, description = desc)
-                        }.sortedBy { it.order }
-
-                        val recipe = Recipe(
-                            id = id,
-                            title = title,
-                            ingredients = ingredients,
-                            steps = steps,
-                            transcript = transcript,
-                            notes = notes,
-                            audioFilePath = null,
-                            familyCode = familyCode
-                        )
-                        Triple(recipe, chunkCount, addedBy)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Failed parsing cloud recipe ${doc.id}", e)
-                        null
-                    }
+                    parseCloudRecipeDoc(context, doc, familyCode)
                 }
                 onRecipesUpdated(parsed)
             }
 
         membersListener = familyRef.collection("members")
             .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) return@addSnapshotListener
+                if (error != null) {
+                    Log.e(TAG, "Members listener error for families/$familyCode/members", error)
+                    onError(error)
+                    return@addSnapshotListener
+                }
+                if (snapshot == null) return@addSnapshotListener
                 val names = snapshot.documents
                     .mapNotNull { it.getString("name")?.trim() }
                     .filter { it.isNotEmpty() }

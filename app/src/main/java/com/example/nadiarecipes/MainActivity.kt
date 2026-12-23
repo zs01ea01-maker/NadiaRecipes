@@ -25,6 +25,7 @@ import com.example.nadiarecipes.ui.theme.AppThemeMode
 import com.example.nadiarecipes.ui.theme.NadiaTheme
 import com.example.nadiarecipes.ui.theme.stringsFor
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -50,9 +51,16 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.example.nadiarecipes.ui.components.AuroraSoundRibbon
+import com.example.nadiarecipes.ui.components.FrostedCircularIconButton
 import com.example.nadiarecipes.ui.components.GlassNotificationButton
 import com.example.nadiarecipes.ui.components.GlassSettingsButton
 import com.example.nadiarecipes.ui.components.IridescentShimmerBackdrop
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -115,7 +123,7 @@ import com.example.nadiarecipes.ui.screens.FamilyOnboardingScreen
 import com.example.nadiarecipes.ui.screens.shareFamilyInvite
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Logout
 import com.example.nadiarecipes.util.AudioRecorderHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -137,7 +145,8 @@ import java.util.concurrent.TimeUnit
 // removed legacy hardcoded EmeraldButton
 private val HeartRed = Color(0xFFE5484D)
 private val NeutralGray = Color(0xFF787878)
-private const val FAMILY_CODE = "NADIA-123"
+private const val LEGACY_FAMILY_CODE = "NADIA-123"
+private const val APP_TAG = "NadiaRecipesApp"
 
 private val WARM_LOADING_MESSAGES = listOf(
     "بنرتّبلك المقادير والخطوات يا ست الكل...",
@@ -322,82 +331,124 @@ private fun NadiaRecipesApp(
     var isOnboarded by remember { mutableStateOf(FamilySyncManager.isOnboarded(rootContext)) }
     var userName by remember { mutableStateOf(FamilySyncManager.getUserName(rootContext)) }
     var familyCode by remember { mutableStateOf(FamilySyncManager.getFamilyCode(rootContext)) }
+    val activeFamilyCode = remember(familyCode) { FamilySyncManager.sanitizeFamilyCode(familyCode) }
     var familyMembers by remember { mutableStateOf<List<String>>(emptyList()) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
 
-    val allRecipes by repository.getAllRecipes(FAMILY_CODE)
+    // Query Room strictly by the normalized active familyCode (NEVER a hardcoded constant)
+    val allRecipes by repository.getAllRecipes(activeFamilyCode)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    // Always-on real-time TWO-WAY Firestore sync (add, edit, AND delete across all family devices)
-    val latestLocalRecipes by rememberUpdatedState(allRecipes)
-    DisposableEffect(isOnboarded, familyCode) {
-        if (isOnboarded && FamilySyncManager.isFirebaseAvailable(rootContext)) {
-            scope.launch {
-                val ok = FamilySyncManager.ensureSignedIn(rootContext)
-                if (ok) {
-                    FamilySyncManager.startListening(
-                        context = rootContext,
-                        onRecipesUpdated = { cloudTriples ->
-                            scope.launch {
-                                val localById = latestLocalRecipes.associateBy { it.id }
-                                for ((cloudRecipe, chunkCount, addedBy) in cloudTriples) {
-                                    val existing = localById[cloudRecipe.id]
-                                    val localAudio = existing?.audioFilePath
-                                        ?.takeIf { java.io.File(it).exists() }
-                                        ?: if (chunkCount > 0) {
-                                            FamilySyncManager.ensureLocalAudio(
-                                                rootContext,
-                                                cloudRecipe.id,
-                                                chunkCount
-                                            )
-                                        } else null
-
-                                    val merged = cloudRecipe.copy(
-                                        familyCode = familyCode,
-                                        audioFilePath = localAudio,
-                                        isFavorite = existing?.isFavorite ?: false
-                                    )
-                                    if (existing == null) {
-                                    repository.insertRecipe(merged)
-                                    if (addedBy.isNotBlank() && !addedBy.equals(userName, ignoreCase = true)) {
-                                        FamilyNotificationHelper.showNewRecipeNotification(rootContext, merged.id, merged.title, addedBy)
-                                    }
-                                    } else if (
-                                        existing.title != merged.title ||
-                                        existing.ingredients != merged.ingredients ||
-                                        existing.steps != merged.steps ||
-                                        existing.notes != merged.notes ||
-                                        existing.transcript != merged.transcript ||
-                                        (existing.audioFilePath == null && merged.audioFilePath != null)
-                                    ) {
-                                        repository.updateRecipe(merged)
-                                    }
-                                }
-                            }
-                        },
-                        onMembersUpdated = { members -> familyMembers = members },
-                        onRecipeRemoved = { removedId ->
-                            scope.launch {
-                                val target = latestLocalRecipes.firstOrNull { it.id == removedId }
-                                if (target != null) {
-                                    repository.deleteRecipe(target)
-                                    if (selectedRecipe?.id == removedId) selectedRecipe = null
-                                }
-                            }
-                        },
-                        onError = { err ->
-                            Toast.makeText(
-                                rootContext,
-                                "خطأ في المزامنة: ${err.localizedMessage ?: "تحقق من الإنترنت"}",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
+    // Always-on real-time TWO-WAY Firestore sync (auth -> full server pull -> real-time listener)
+    suspend fun upsertCloudRecipes(cloudTriples: List<Triple<Recipe, Int, String>>) {
+        for ((cloudRecipe, chunkCount, addedBy) in cloudTriples) {
+            val existing = repository.getRecipeById(cloudRecipe.id)
+            val localAudio = existing?.audioFilePath
+                ?.takeIf { java.io.File(it).exists() }
+                ?: if (chunkCount > 0) {
+                    FamilySyncManager.ensureLocalAudio(
+                        rootContext,
+                        cloudRecipe.id,
+                        chunkCount
                     )
+                } else null
+
+            val merged = cloudRecipe.copy(
+                familyCode = activeFamilyCode,
+                audioFilePath = localAudio,
+                isFavorite = existing?.isFavorite ?: false,
+                createdAt = existing?.createdAt?.takeIf { it > 0L } ?: cloudRecipe.createdAt
+            )
+            if (existing == null) {
+                repository.insertRecipe(merged)
+                if (addedBy.isNotBlank() && !addedBy.equals(userName, ignoreCase = true)) {
+                    FamilyNotificationHelper.showNewRecipeNotification(rootContext, merged.id, merged.title, addedBy)
                 }
+            } else if (
+                existing.familyCode != merged.familyCode ||
+                existing.title != merged.title ||
+                existing.ingredients != merged.ingredients ||
+                existing.steps != merged.steps ||
+                existing.notes != merged.notes ||
+                existing.transcript != merged.transcript ||
+                (existing.audioFilePath == null && merged.audioFilePath != null)
+            ) {
+                repository.updateRecipe(merged)
             }
-        } else {
-            FamilySyncManager.stopListening()
         }
+    }
+
+    LaunchedEffect(isOnboarded, activeFamilyCode) {
+        if (!isOnboarded || activeFamilyCode.isBlank()) {
+            FamilySyncManager.stopListening()
+            return@LaunchedEffect
+        }
+        // Migrate any legacy pre-v1.9.2 local rows stored under "NADIA-123" once for upgraders
+        if (activeFamilyCode != LEGACY_FAMILY_CODE) {
+            runCatching { repository.migrateFamilyCode(LEGACY_FAMILY_CODE, activeFamilyCode) }
+        }
+        if (!FamilySyncManager.isFirebaseAvailable(rootContext)) {
+            Log.w(APP_TAG, "Firebase is not available; running local-only")
+            return@LaunchedEffect
+        }
+
+        // 1. Guarantee Anonymous Auth completes BEFORE any Firestore read/write or listener
+        val signedIn = FamilySyncManager.ensureSignedIn(rootContext)
+        if (!signedIn) {
+            Log.e(APP_TAG, "Anonymous sign-in failed for family $activeFamilyCode")
+            Toast.makeText(
+                rootContext,
+                "تعذّر الاتصال بالسحابة للمزامنة — تحقق من الإنترنت",
+                Toast.LENGTH_SHORT
+            ).show()
+            return@LaunchedEffect
+        }
+
+        // 2. Pull ALL non-deleted recipes from server immediately (ignoring addedBy/uid/cursor)
+        FamilySyncManager.fetchAllRecipesOnce(rootContext, activeFamilyCode)
+            .onSuccess { initialRecipes ->
+                upsertCloudRecipes(initialRecipes)
+            }
+            .onFailure { err ->
+                Log.e(APP_TAG, "Initial recipe fetch failed for $activeFamilyCode", err)
+                Toast.makeText(
+                    rootContext,
+                    "خطأ في تحميل وصفات العيلة: ${err.localizedMessage ?: "تحقق من الإنترنت"}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+
+        // 3. Attach real-time snapshot listener for live add/edit/delete & family members
+        FamilySyncManager.startListening(
+            context = rootContext,
+            explicitFamilyCode = activeFamilyCode,
+            onRecipesUpdated = { cloudTriples ->
+                scope.launch {
+                    upsertCloudRecipes(cloudTriples)
+                }
+            },
+            onMembersUpdated = { members -> familyMembers = members },
+            onRecipeRemoved = { removedId ->
+                scope.launch {
+                    val target = repository.getRecipeById(removedId)
+                    if (target != null) {
+                        repository.deleteRecipe(target)
+                        if (selectedRecipe?.id == removedId) selectedRecipe = null
+                    }
+                }
+            },
+            onError = { err ->
+                Log.e(APP_TAG, "Realtime sync error for $activeFamilyCode", err)
+                Toast.makeText(
+                    rootContext,
+                    "خطأ في المزامنة: ${err.localizedMessage ?: "تحقق من الإنترنت"}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+    }
+
+    DisposableEffect(isOnboarded, activeFamilyCode) {
         onDispose { FamilySyncManager.stopListening() }
     }
 
@@ -425,12 +476,10 @@ private fun NadiaRecipesApp(
         } else if (!isOnboarded) {
             FamilyOnboardingScreen(
                 onComplete = { enteredName, enteredCode ->
+                    val normalizedCode = FamilySyncManager.sanitizeFamilyCode(enteredCode)
                     userName = enteredName
-                    familyCode = enteredCode
+                    familyCode = normalizedCode
                     isOnboarded = true
-                    scope.launch {
-                        FamilySyncManager.pushAllLocalRecipes(rootContext, allRecipes)
-                    }
                     Toast.makeText(rootContext, "أهلاً يا $enteredName!", Toast.LENGTH_SHORT).show()
                 }
             )
@@ -438,10 +487,19 @@ private fun NadiaRecipesApp(
             RecipeDetailScreen(
                 recipe = selectedRecipe!!,
                 onEdit = { updated ->
-                    selectedRecipe = updated
+                    val normalized = updated.copy(familyCode = activeFamilyCode)
+                    selectedRecipe = normalized
                     scope.launch {
-                        repository.updateRecipe(updated)
-                        FamilySyncManager.pushRecipe(rootContext, updated)
+                        repository.updateRecipe(normalized)
+                        FamilySyncManager.pushRecipe(rootContext, normalized)
+                            .onFailure { err ->
+                                Log.e(APP_TAG, "Failed to sync edited recipe ${normalized.id}", err)
+                                Toast.makeText(
+                                    rootContext,
+                                    "تم الحفظ محلياً، لكن تعذّرت المزامنة: ${err.localizedMessage ?: "تحقق من الإنترنت"}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                     }
                     Toast.makeText(rootContext, "تم حفظ التعديلات", Toast.LENGTH_SHORT).show()
                 },
@@ -449,6 +507,14 @@ private fun NadiaRecipesApp(
                     scope.launch {
                         repository.deleteRecipe(toDelete)
                         FamilySyncManager.deleteRecipe(rootContext, toDelete.id)
+                            .onFailure { err ->
+                                Log.e(APP_TAG, "Failed to delete cloud recipe ${toDelete.id}", err)
+                                Toast.makeText(
+                                    rootContext,
+                                    "تم المسح محلياً، لكن تعذّر مسحها من السحابة: ${err.localizedMessage ?: ""}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                     }
                     selectedRecipe = null
                 },
@@ -493,6 +559,7 @@ private fun NadiaRecipesApp(
                     )
 
                     AppTab.ADD -> AddRecipeTab(
+                        familyCode = activeFamilyCode,
                         geminiRepository = geminiRepository,
                         recorder = recorder,
                         isRecording = isRecording,
@@ -510,11 +577,20 @@ private fun NadiaRecipesApp(
                         onResetTimer = { elapsedSeconds = 0 },
                         onAudioPathChange = { lastAudioPath = it },
                         onSaveRecipe = { recipe ->
+                            val normalized = recipe.copy(familyCode = activeFamilyCode)
                             scope.launch {
-                                if (userName.isNotBlank()) FamilySyncManager.setRecipeAuthor(rootContext, recipe.id, userName)
-                                repository.insertRecipe(recipe)
-                                selectedRecipe = recipe
-                                FamilySyncManager.pushRecipe(rootContext, recipe)
+                                if (userName.isNotBlank()) FamilySyncManager.setRecipeAuthor(rootContext, normalized.id, userName)
+                                repository.insertRecipe(normalized)
+                                selectedRecipe = normalized
+                                FamilySyncManager.pushRecipe(rootContext, normalized)
+                                    .onFailure { err ->
+                                        Log.e(APP_TAG, "Failed to sync new recipe ${normalized.id}", err)
+                                        Toast.makeText(
+                                            rootContext,
+                                            "اتحفظت محلياً، لكن تعذّر رفعها للعيلة: ${err.localizedMessage ?: "تحقق من الإنترنت"}",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
                             }
                         }
                     )
@@ -552,14 +628,14 @@ private fun NadiaRecipesApp(
                                 }
                                 // Wipe local cached recipes & audio so a new family code starts 100% clean
                                 // (Does NOT delete recipes from the old family on Firestore)
-                                allRecipes.forEach { localRecipe ->
-                                    runCatching { repository.deleteRecipe(localRecipe) }
-                                }
+                                runCatching { repository.deleteAllRecipes() }
                                 runCatching {
                                     java.io.File(rootContext.filesDir, "saved_recipes_audio").deleteRecursively()
                                 }
                                 selectedRecipe = null
                                 familyMembers = emptyList()
+                                familyCode = ""
+                                userName = ""
                                 FamilySyncManager.signOut(rootContext)
                                 isOnboarded = false
                             }
@@ -582,10 +658,10 @@ private fun NadiaRecipesApp(
                             .padding(top = 10.dp)
                             .clip(RoundedCornerShape(50))
                             .clickable { currentTab = AppTab.ADD },
-                        color = Color.White.copy(alpha = 0.92f),
+                        color = c.glassSurfaceStrong,
                         shape = RoundedCornerShape(50),
                         shadowElevation = 4.dp,
-                        border = BorderStroke(1.dp, HeartRed.copy(alpha = 0.35f))
+                        border = BorderStroke(0.5.dp, c.recordingRed.copy(alpha = 0.45f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -768,29 +844,52 @@ private fun SplashScreen() {
                 .scale(scale.value)
                 .alpha(alpha.value),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Image(
-                painter = painterResource(id = splashRes),
-                contentDescription = s.appName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(116.dp)
-                    .clip(RoundedCornerShape(26.dp))
-            )
+            Box(contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(modifier = Modifier.size(180.dp)) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                c.accent.copy(alpha = if (c.isDark) 0.24f else 0.18f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                }
+                Image(
+                    painter = painterResource(id = splashRes),
+                    contentDescription = s.appName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(116.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                )
+            }
             Text(
                 text = s.appName,
-                fontSize = 28.sp,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
                 color = c.textPrimary,
                 letterSpacing = (-0.4).sp
             )
             Text(
                 text = s.splashSubtitle,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 color = c.textSecondary
             )
         }
+
+        CircularProgressIndicator(
+            color = c.accent,
+            trackColor = c.accent.copy(alpha = 0.16f),
+            strokeWidth = 2.2.dp,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 56.dp)
+                .size(26.dp)
+        )
     }
 }
 
@@ -865,6 +964,8 @@ private fun FloatingGlassBottomBar(
     }
 }
 
+private enum class RecipeFilter { ALL, FAVORITES, VOICE }
+
 @Composable
 private fun RecipesListTab(
     title: String,
@@ -877,6 +978,24 @@ private fun RecipesListTab(
 ) {
     val c = NadiaTheme.colors
     val s = LocalAppStrings.current
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(RecipeFilter.ALL) }
+
+    val displayedRecipes = remember(recipes, query, filter) {
+        val base = when (filter) {
+            RecipeFilter.ALL -> recipes
+            RecipeFilter.FAVORITES -> recipes.filter { it.isFavorite }
+            RecipeFilter.VOICE -> recipes.filter { !it.audioFilePath.isNullOrBlank() }
+        }
+        val q = query.trim()
+        if (q.isEmpty()) base
+        else base.filter { r ->
+            r.title.contains(q, ignoreCase = true) ||
+                r.ingredients.any { it.name.contains(q, ignoreCase = true) } ||
+                r.notes.contains(q, ignoreCase = true)
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LiquidGlassBackdrop(animated = true)
         LazyColumn(
@@ -904,10 +1023,12 @@ private fun RecipesListTab(
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.4).sp,
-                            color = c.textPrimary
+                            color = c.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${recipes.size} وصفة في كتاب العيلة",
+                            text = "${recipes.size} ${s.recipesInBookFormat}",
                             fontSize = 13.sp,
                             color = c.textSecondary
                         )
@@ -924,11 +1045,107 @@ private fun RecipesListTab(
                     }
                 }
             }
-            if (recipes.isEmpty()) {
+
+            // Frosted Search Bar
+            item {
+                LiquidGlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    cornerRadius = 24.dp,
+                    strong = true
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = c.textMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = s.searchPlaceholder,
+                                    color = c.textMuted,
+                                    fontSize = 15.sp
+                                )
+                            }
+                            BasicTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = c.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                cursorBrush = SolidColor(c.accent),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (query.isNotEmpty()) {
+                            IconButton(
+                                onClick = { query = "" },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = null,
+                                    tint = c.textMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Pill filter chips (الكل / المفضلة / بالصوت) — matches approved Recipes mockup
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        RecipeFilter.ALL to s.viewAll,
+                        RecipeFilter.FAVORITES to s.favoritesTitle,
+                        RecipeFilter.VOICE to s.voiceModeTab
+                    ).forEach { (chipFilter, chipLabel) ->
+                        val active = filter == chipFilter
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(if (active) c.accent else c.glassSurface)
+                                .clickable { filter = chipFilter }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = chipLabel,
+                                color = if (active) c.onAccent else c.textSecondary,
+                                fontSize = 13.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (displayedRecipes.isEmpty()) {
                 item {
                     LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                         Text(
-                            text = emptyText,
+                            text = if (query.isNotBlank()) s.emptySearch
+                            else if (filter == RecipeFilter.FAVORITES) s.emptyFavorites
+                            else emptyText,
                             fontSize = 14.sp,
                             color = c.textSecondary,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp)
@@ -936,7 +1153,7 @@ private fun RecipesListTab(
                     }
                 }
             } else {
-                items(recipes, key = { it.id }) { recipe ->
+                items(displayedRecipes, key = { it.id }) { recipe ->
                     RecipeCard(
                         recipe = recipe,
                         onClick = { onRecipeClick(recipe) }
@@ -957,8 +1174,8 @@ private fun ModePill(
     val c = NadiaTheme.colors
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) c.accentDeep else Color.Transparent)
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) c.accent else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center
@@ -967,7 +1184,7 @@ private fun ModePill(
             text = label,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = if (selected) Color.White else c.textPrimary
+            color = if (selected) c.onAccent else c.textSecondary
         )
     }
 }
@@ -1006,23 +1223,12 @@ private fun MoreTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LiquidGlassSurface(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onBack),
-                    cornerRadius = 21.dp,
-                    strong = true
-                ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = c.textPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+                FrostedCircularIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = c.textPrimary,
+                    onClick = onBack
+                )
                 Text(
                     text = s.moreTitle,
                     fontSize = 26.sp,
@@ -1053,32 +1259,26 @@ private fun MoreTab(
                                 Text(s.appIconAutoHint, fontSize = 12.sp, color = c.textMuted)
                             }
                         }
-                        // Sleek 3-theme pill selector: Sunset / Pearl / Obsidian
-                        val labels = when (currentLanguage) {
-                            AppLanguage.AR -> Triple(s.oceanThemeName, s.lightMode, s.darkMode)
-                            AppLanguage.EN -> Triple("Sunset", "Pearl", "Obsidian")
-                            AppLanguage.DE -> Triple(s.oceanThemeName, s.lightMode, s.darkMode)
-                            AppLanguage.RU -> Triple("Закат", "Жемчуг", "Тёмный")
-                        }
+                        // Sleek 3-theme pill selector: بحري / فاتح / غامق
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(c.accentSoft.copy(alpha = 0.7f))
                                 .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             listOf(
-                                AppThemeMode.SUNSET to labels.first,
-                                AppThemeMode.PEARL to labels.second,
-                                AppThemeMode.OBSIDIAN to labels.third
+                                AppThemeMode.SUNSET to s.oceanThemeName,
+                                AppThemeMode.PEARL to s.lightMode,
+                                AppThemeMode.OBSIDIAN to s.darkMode
                             ).forEach { (mode, label) ->
                                 val active = themeMode == mode
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (active) c.accentDeep else Color.Transparent)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(if (active) c.accent else Color.Transparent)
                                         .clickable { onSelectThemeMode(mode) }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
@@ -1087,7 +1287,7 @@ private fun MoreTab(
                                         text = label,
                                         fontSize = 13.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (active) Color.White else c.textPrimary,
+                                        color = if (active) c.onAccent else c.textPrimary,
                                         maxLines = 1
                                     )
                                 }
@@ -1148,7 +1348,7 @@ private fun MoreTab(
                             )
                         }
                         IconButton(onClick = { showLogoutConfirm = true }) {
-                            Icon(Icons.Filled.Logout, contentDescription = "تسجيل الخروج", tint = c.textSecondary)
+                            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "تسجيل الخروج", tint = c.textSecondary)
                         }
                     }
 
@@ -1179,9 +1379,12 @@ private fun MoreTab(
 
                     Button(
                         onClick = { shareFamilyInvite(context, familyCode, userName) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = c.accentDeep,
+                            containerColor = c.accent,
                             contentColor = c.onAccent
                         )
                     ) {
@@ -1194,7 +1397,7 @@ private fun MoreTab(
                         HairlineDivider()
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text =  "${s.familyMembersTitle} (${familyMembers.size})",
+                                text = "${s.familyMembersTitle} (${familyMembers.size})",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = c.textSecondary
@@ -1202,14 +1405,22 @@ private fun MoreTab(
                             familyMembers.forEach { member ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Person,
-                                        contentDescription = null,
-                                        tint = c.accentDeep,
-                                        modifier = Modifier.size(16.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(CircleShape)
+                                            .background(c.accentSoft),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = member.trim().firstOrNull()?.toString() ?: "؟",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (c.isDark) c.accent else c.accentDeep
+                                        )
+                                    }
                                     Text(
                                         text = if (member == userName) "$member ${s.youSuffix}" else member,
                                         fontSize = 14.sp,
@@ -1378,6 +1589,7 @@ private fun switchLauncherIcon(context: Context, mode: AppThemeMode) {
 
 @Composable
 private fun AddRecipeTab(
+    familyCode: String,
     geminiRepository: GeminiRepository,
     recorder: AudioRecorderHelper,
     isRecording: Boolean,
@@ -1510,7 +1722,7 @@ private fun AddRecipeTab(
                         when (val res = geminiRepository.processAudioPartsToRecipe(filesToAnalyze)) {
                             is GeminiRepository.Result.Success -> {
                                 val permanentAudioPath = persistRecipeAudio(context, filesToAnalyze.last())
-                                val recipe = mapToRecipe(res.recipe, permanentAudioPath)
+                                val recipe = mapToRecipe(res.recipe, permanentAudioPath, familyCode)
                                 val isValidRecipe = recipe.ingredients.isNotEmpty() || recipe.steps.isNotEmpty()
                                 if (!isValidRecipe) {
                                     errorMessage = "لا توجد مقادير أو خطوات في التسجيل — جربي تسجيل تاني وتحكي المقادير أو الخطوات."
@@ -1741,7 +1953,7 @@ private fun AddRecipeTab(
                                             when (val res = geminiRepository.processAudioPartsToRecipe(filesToSend)) {
                                                 is GeminiRepository.Result.Success -> {
                                                     val permanentAudioPath = persistRecipeAudio(context, filesToSend.last())
-                                                    val recipe = mapToRecipe(res.recipe, permanentAudioPath)
+                                                    val recipe = mapToRecipe(res.recipe, permanentAudioPath, familyCode)
                                                     val isValidRecipe = recipe.ingredients.isNotEmpty() || recipe.steps.isNotEmpty()
                                                     if (!isValidRecipe) {
                                                         errorMessage = "لا توجد مقادير أو خطوات في التسجيل — جربي تسجيل تاني وتحكي المقادير أو الخطوات."
@@ -1760,10 +1972,13 @@ private fun AddRecipeTab(
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = NadiaTheme.colors.accentDeep)
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = NadiaTheme.colors.accent,
+                                        contentColor = NadiaTheme.colors.onAccent
+                                    )
                                 ) {
-                                    Text("تحليل الوصفة", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text("تحليل الوصفة", color = NadiaTheme.colors.onAccent, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         }
@@ -1854,10 +2069,13 @@ private fun AddRecipeTab(
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = NadiaTheme.colors.accentDeep)
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = NadiaTheme.colors.accent,
+                                        contentColor = NadiaTheme.colors.onAccent
+                                    )
                                 ) {
-                                    Text("تكملة", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text("تكملة", color = NadiaTheme.colors.onAccent, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                                 Button(
                                     onClick = {
@@ -1932,12 +2150,14 @@ private fun AddRecipeTab(
                                     }
                                 },
                                 enabled = !isAnalyzing,
-                                shape = RoundedCornerShape(28.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(26.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isRecording) NadiaTheme.colors.recordingRed else NadiaTheme.colors.accentDeep,
-                                    contentColor = NadiaTheme.colors.onAccent
-                                ),
-                                contentPadding = PaddingValues(horizontal = 30.dp, vertical = 14.dp)
+                                    containerColor = if (isRecording) NadiaTheme.colors.recordingRed else NadiaTheme.colors.accent,
+                                    contentColor = if (isRecording) Color.White else NadiaTheme.colors.onAccent
+                                )
                             ) {
                                 Icon(
                                     imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
@@ -1979,16 +2199,16 @@ private fun AddRecipeTab(
                             placeholder = {
                                 Text(s.writeRecipeHint, color = NadiaTheme.colors.textMuted)
                             },
-                            minLines = 5,
+                            minLines = 8,
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(20.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = NadiaTheme.colors.textPrimary,
                                 unfocusedTextColor = NadiaTheme.colors.textPrimary,
-                                cursorColor = NadiaTheme.colors.accentDeep,
+                                cursorColor = NadiaTheme.colors.accent,
                                 focusedContainerColor = NadiaTheme.colors.surface,
                                 unfocusedContainerColor = NadiaTheme.colors.surface.copy(alpha = 0.85f),
-                                focusedBorderColor = NadiaTheme.colors.accentDeep,
+                                focusedBorderColor = NadiaTheme.colors.accent,
                                 unfocusedBorderColor = NadiaTheme.colors.divider
                             )
                         )
@@ -2001,7 +2221,7 @@ private fun AddRecipeTab(
                                     isAnalyzing = true
                                     errorMessage = null
                                     scope.launch {
-                                        val result = parseFreeTextWithGemini(freeText.trim())
+                                        val result = parseFreeTextWithGemini(freeText.trim(), familyCode)
                                         result.onSuccess { r ->
                                             val isValidRecipe = r.ingredients.isNotEmpty() || r.steps.isNotEmpty()
                                             if (!isValidRecipe) {
@@ -2018,13 +2238,18 @@ private fun AddRecipeTab(
                                 }
                             },
                             enabled = !isAnalyzing,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NadiaTheme.colors.accentDeep)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                            shape = RoundedCornerShape(26.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NadiaTheme.colors.accent,
+                                contentColor = NadiaTheme.colors.onAccent
+                            )
                         ) {
-                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White)
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = NadiaTheme.colors.onAccent)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("رتّب الوصفة تلقائياً", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(s.organizeAndSaveButton, color = NadiaTheme.colors.onAccent, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -2138,11 +2363,16 @@ private fun AddRecipeTab(
                                 onPickNextMessage()
                                 onSaveRecipe(finalRecipe)
                             },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NadiaTheme.colors.accentDeep)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(25.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NadiaTheme.colors.accent,
+                                contentColor = NadiaTheme.colors.onAccent
+                            )
                         ) {
-                            Text("حفظ وفتح الوصفة", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("حفظ وفتح الوصفة", color = NadiaTheme.colors.onAccent, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -2151,7 +2381,7 @@ private fun AddRecipeTab(
     }
 }
 
-private fun mapToRecipe(map: Map<String, Any>, audioPath: String?): Recipe {
+private fun mapToRecipe(map: Map<String, Any>, audioPath: String?, familyCode: String): Recipe {
     val title = (map["title"] as? String)?.takeIf { it.isNotBlank() } ?: "وصفة جديدة"
     val transcript = (map["transcript"] as? String) ?: ""
     val notes = (map["notes"] as? String) ?: ""
@@ -2189,7 +2419,7 @@ private fun mapToRecipe(map: Map<String, Any>, audioPath: String?): Recipe {
         transcript = transcript,
         notes = notes,
         audioFilePath = audioPath,
-        familyCode = FAMILY_CODE
+        familyCode = FamilySyncManager.sanitizeFamilyCode(familyCode)
     )
 }
 
@@ -2206,7 +2436,7 @@ private fun persistRecipeAudio(context: Context, sourceFile: File): String? {
     }
 }
 
-private suspend fun parseFreeTextWithGemini(rawText: String): kotlin.Result<Recipe> =
+private suspend fun parseFreeTextWithGemini(rawText: String, familyCode: String): kotlin.Result<Recipe> =
     withContext(Dispatchers.IO) {
         try {
             val apiKey = BuildConfig.GEMINI_API_KEY
@@ -2272,7 +2502,7 @@ private suspend fun parseFreeTextWithGemini(rawText: String): kotlin.Result<Reci
                             transcript = parsed.optString("transcript", rawText),
                             notes = parsed.optString("notes", ""),
                             audioFilePath = null,
-                            familyCode = FAMILY_CODE
+                            familyCode = FamilySyncManager.sanitizeFamilyCode(familyCode)
                         )
                     )
                 } else {

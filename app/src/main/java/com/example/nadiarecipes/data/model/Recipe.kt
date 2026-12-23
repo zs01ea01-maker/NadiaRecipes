@@ -20,7 +20,7 @@ data class Recipe(
     val audioFilePath: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isFavorite: Boolean = false,
-    val familyCode: String = "NADIA-123",
+    val familyCode: String = "",
     val createdByRole: String = "mom",
     val isRecipe: Boolean = true,
     val reason: String? = null

@@ -40,6 +40,14 @@ class RecipeRepository private constructor(
         dao.deleteById(id)
     }
 
+    suspend fun deleteAllRecipes() = withContext(ioDispatcher) {
+        dao.deleteAll()
+    }
+
+    suspend fun migrateFamilyCode(oldCode: String, newCode: String) = withContext(ioDispatcher) {
+        dao.migrateFamilyCode(oldCode, newCode)
+    }
+
     fun getAllRecipes(familyCode: String): Flow<List<Recipe>> = dao.getAllRecipes(familyCode)
 
     fun getFavoriteRecipes(familyCode: String): Flow<List<Recipe>> = dao.getFavoriteRecipes(familyCode)

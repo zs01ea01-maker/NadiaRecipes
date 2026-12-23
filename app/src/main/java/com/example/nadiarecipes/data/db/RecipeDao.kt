@@ -26,6 +26,12 @@ interface RecipeDao {
     @Query("DELETE FROM recipes WHERE id = :id")
     suspend fun deleteById(id: String)
 
+    @Query("DELETE FROM recipes")
+    suspend fun deleteAll()
+
+    @Query("UPDATE recipes SET familyCode = :newCode WHERE familyCode = :oldCode")
+    suspend fun migrateFamilyCode(oldCode: String, newCode: String)
+
     @Query("SELECT * FROM recipes WHERE familyCode = :familyCode ORDER BY createdAt DESC")
     fun getAllRecipes(familyCode: String): Flow<List<Recipe>>
 

@@ -108,9 +108,25 @@ fun FamilyOnboardingScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                        .padding(horizontal = 22.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    Text(
+                        text = "دخول العيلة",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = c.textPrimary
+                    )
+                    Text(
+                        text = "أدخل بياناتك للانضمام لوصفات العيلة",
+                        fontSize = 13.sp,
+                        color = c.textSecondary,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
                     OutlinedTextField(
                         value = userName,
                         onValueChange = {
@@ -120,36 +136,42 @@ fun FamilyOnboardingScreen(
                         label = { Text("الاسم") },
                         singleLine = true,
                         enabled = !isLoading,
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = c.textPrimary,
                             unfocusedTextColor = c.textPrimary,
-                            focusedBorderColor = c.accentDeep,
+                            focusedContainerColor = c.background.copy(alpha = 0.65f),
+                            unfocusedContainerColor = c.background.copy(alpha = 0.55f),
+                            focusedBorderColor = c.accent,
                             unfocusedBorderColor = c.divider,
-                            focusedLabelColor = c.accentDeep,
+                            focusedLabelColor = c.accent,
                             unfocusedLabelColor = c.textMuted,
-                            cursorColor = c.accentDeep
+                            cursorColor = c.accent
                         )
                     )
 
                     OutlinedTextField(
                         value = familyCode,
                         onValueChange = {
-                            familyCode = it.uppercase()
+                            familyCode = FamilySyncManager.sanitizeFamilyCode(it)
                             errorMessage = null
                         },
                         label = { Text("كود العيلة") },
                         singleLine = true,
                         enabled = !isLoading,
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = c.textPrimary,
                             unfocusedTextColor = c.textPrimary,
-                            focusedBorderColor = c.accentDeep,
+                            focusedContainerColor = c.background.copy(alpha = 0.65f),
+                            unfocusedContainerColor = c.background.copy(alpha = 0.55f),
+                            focusedBorderColor = c.accent,
                             unfocusedBorderColor = c.divider,
-                            focusedLabelColor = c.accentDeep,
+                            focusedLabelColor = c.accent,
                             unfocusedLabelColor = c.textMuted,
-                            cursorColor = c.accentDeep
+                            cursorColor = c.accent
                         )
                     )
 
@@ -190,9 +212,9 @@ fun FamilyOnboardingScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(26.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = c.accentDeep,
+                            containerColor = c.accent,
                             contentColor = c.onAccent
                         )
                     ) {

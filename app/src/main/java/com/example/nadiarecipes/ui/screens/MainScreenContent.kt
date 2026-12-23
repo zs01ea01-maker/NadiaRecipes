@@ -25,11 +25,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -51,6 +54,8 @@ import com.example.nadiarecipes.ui.components.GlassNotificationButton
 import com.example.nadiarecipes.ui.components.GlassSettingsButton
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
+import com.example.nadiarecipes.ui.theme.AppLanguage
+import com.example.nadiarecipes.ui.theme.LocalAppLanguage
 import com.example.nadiarecipes.ui.theme.LocalAppStrings
 import com.example.nadiarecipes.ui.theme.NadiaTheme
 
@@ -168,35 +173,47 @@ fun MainScreenContent(
                 }
             }
 
-            // Compact frosted stats strip
+            // Compact frosted pill stats strip
             item {
                 LiquidGlassSurface(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 20.dp,
+                    cornerRadius = 22.dp,
                     strong = false
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        StatChip(value = "$totalRecipeCount", label = s.recipesCountSuffix)
+                        StatChip(
+                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                            value = "$totalRecipeCount",
+                            label = s.recipesCountSuffix
+                        )
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
-                                .height(18.dp)
+                                .height(16.dp)
                                 .background(c.divider)
                         )
-                        StatChip(value = "$favoriteCount", label = s.favoritesStatLabel)
+                        StatChip(
+                            icon = Icons.Filled.Star,
+                            value = "$favoriteCount",
+                            label = s.favoritesStatLabel
+                        )
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
-                                .height(18.dp)
+                                .height(16.dp)
                                 .background(c.divider)
                         )
-                        StatChip(value = "${maxOf(1, familyMemberCount)}", label = s.familyStatLabel)
+                        StatChip(
+                            icon = Icons.Filled.Groups,
+                            value = "${maxOf(1, familyMemberCount)}",
+                            label = s.familyStatLabel
+                        )
                     }
                 }
             }
@@ -291,8 +308,8 @@ fun MainScreenContent(
                         items(favoriteRecipes, key = { "fav_${it.id}" }) { fav ->
                             LiquidGlassSurface(
                                 modifier = Modifier
-                                    .width(116.dp)
-                                    .height(104.dp)
+                                    .width(108.dp)
+                                    .height(124.dp)
                                     .clickable { onRecipeClick(fav) },
                                 cornerRadius = 20.dp,
                                 strong = false
@@ -309,7 +326,7 @@ fun MainScreenContent(
                                         tint = c.heartRed,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(
                                             text = fav.title,
                                             color = c.textPrimary,
@@ -397,16 +414,26 @@ fun MainScreenContent(
 }
 
 @Composable
-private fun StatChip(value: String, label: String) {
+private fun StatChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    value: String,
+    label: String
+) {
     val c = NadiaTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (c.isDark) c.accent else c.accentDeep,
+            modifier = Modifier.size(14.dp)
+        )
         Text(
             text = value,
             color = c.textPrimary,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
@@ -447,13 +474,14 @@ fun RecipeRowItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            val appLanguage = LocalAppLanguage.current
             val subtitle = buildString {
-                if (recipe.ingredients.isNotEmpty()) {
-                    append("${recipe.ingredients.size} ${s.ingredientsWord}")
-                }
                 if (author.isNotBlank()) {
+                    append(if (appLanguage == AppLanguage.AR) "بواسطة $author" else author)
+                }
+                if (recipe.ingredients.isNotEmpty()) {
                     if (isNotEmpty()) append(" • ")
-                    append(author)
+                    append("${recipe.ingredients.size} ${s.ingredientsWord}")
                 }
             }
             if (subtitle.isNotBlank()) {

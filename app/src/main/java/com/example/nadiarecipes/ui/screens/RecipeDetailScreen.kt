@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
@@ -39,8 +40,8 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.PauseCircle
-import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.nadiarecipes.data.model.Recipe
+import com.example.nadiarecipes.ui.components.FrostedCircularIconButton
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
 import com.example.nadiarecipes.ui.theme.NadiaTheme
@@ -206,33 +208,6 @@ private fun DetailGlassCard(
 }
 
 @Composable
-private fun FrostedCircleIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    LiquidGlassSurface(
-        modifier = modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        cornerRadius = 20.dp,
-        strong = true
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-@Composable
 private fun WaveformSeekBar(
     progress: Float,
     seed: Int,
@@ -262,7 +237,7 @@ private fun WaveformSeekBar(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .height(30.dp)
             .pointerInput(isRtl) {
                 detectTapGestures { offset ->
                     val raw = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -458,7 +433,7 @@ fun RecipeDetailScreen(
                 TopAppBar(
                     title = {},
                     navigationIcon = {
-                        FrostedCircleIconButton(
+                        FrostedCircularIconButton(
                             icon = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "رجوع",
                             tint = EmeraldDark,
@@ -472,19 +447,19 @@ fun RecipeDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            FrostedCircleIconButton(
+                            FrostedCircularIconButton(
                                 icon = if (recipe.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                 contentDescription = "المفضلة",
                                 tint = if (recipe.isFavorite) HeartRed else EmeraldDark,
                                 onClick = { onFavoriteToggle(recipe) }
                             )
-                            FrostedCircleIconButton(
+                            FrostedCircularIconButton(
                                 icon = Icons.Filled.Edit,
                                 contentDescription = "تعديل",
                                 tint = EmeraldDark,
                                 onClick = { showEditDialog = true }
                             )
-                            FrostedCircleIconButton(
+                            FrostedCircularIconButton(
                                 icon = Icons.Filled.Delete,
                                 contentDescription = "حذف",
                                 tint = EmeraldDark,
@@ -541,12 +516,12 @@ fun RecipeDetailScreen(
                                             tint = EmeraldButton,
                                             modifier = Modifier.size(13.dp)
                                         )
-                                        Text(
-                                            text = "تمت الإضافة بواسطة $recipeAuthor",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = EmeraldButton
-                                        )
+                                    Text(
+                                        text = "${s.addedByPrefix} $recipeAuthor",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = EmeraldButton
+                                    )
                                     }
                                 }
                                 if (isTranslating) {
@@ -570,59 +545,70 @@ fun RecipeDetailScreen(
                         }
                     }
                 }
+                // Clean inline waveform audio player (matches all 3 approved mockups)
                 if (audioFileExists) {
                     item {
-                        DetailGlassCard {
+                        LiquidGlassSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 22.dp,
+                            strong = true
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(52.dp)
-                                        .background(EmeraldButton.copy(alpha = 0.14f), CircleShape),
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(NadiaTheme.colors.accent)
+                                        .clickable(onClick = ::togglePlayPause),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    IconButton(onClick = ::togglePlayPause) {
-                                        Icon(
-                                            if (isPlaying) Icons.Filled.PauseCircle else Icons.Filled.PlayCircle,
-                                            contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
-                                            tint = EmeraldButton,
-                                            modifier = Modifier.size(34.dp)
+                                    Icon(
+                                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                        contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
+                                        tint = NadiaTheme.colors.onAccent,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                if (isPrepared && duration > 0) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        WaveformSeekBar(
+                                            progress = (currentPosition.toFloat() / duration).coerceIn(0f, 1f),
+                                            seed = recipe.id.hashCode(),
+                                            activeColor = NadiaTheme.colors.accent,
+                                            inactiveColor = NadiaTheme.colors.textMuted.copy(alpha = 0.28f),
+                                            onSeek = ::seekTo
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(formatTime(currentPosition), fontSize = 11.sp, color = EmeraldSecondary)
+                                            Text(formatTime(duration), fontSize = 11.sp, color = EmeraldSecondary)
+                                        }
+                                    }
+                                } else {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            s.audioTitle,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = EmeraldDark
+                                        )
+                                        Text(
+                                            s.audioSubtitle,
+                                            fontSize = 12.sp,
+                                            color = EmeraldSecondary
                                         )
                                     }
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        s.audioTitle,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = EmeraldDark
-                                    )
-                                    Text(
-                                        s.audioSubtitle,
-                                        fontSize = 12.sp,
-                                        color = EmeraldSecondary
-                                    )
-                                }
-                            }
-                            if (isPrepared && duration > 0) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                WaveformSeekBar(
-                                    progress = (currentPosition.toFloat() / duration).coerceIn(0f, 1f),
-                                    seed = recipe.id.hashCode(),
-                                    activeColor = EmeraldButton,
-                                    inactiveColor = EmeraldButton.copy(alpha = 0.22f),
-                                    onSeek = ::seekTo
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(formatTime(currentPosition), fontSize = 11.sp, color = EmeraldSecondary)
-                                    Text(formatTime(duration), fontSize = 11.sp, color = EmeraldSecondary)
                                 }
                             }
                         }
@@ -648,7 +634,7 @@ fun RecipeDetailScreen(
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                "المكونات",
+                                s.ingredientsTitle,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 18.sp,
                                 color = EmeraldDark
@@ -708,7 +694,7 @@ fun RecipeDetailScreen(
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                "الخطوات",
+                                s.stepsTitle,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 18.sp,
                                 color = EmeraldDark
@@ -759,7 +745,7 @@ fun RecipeDetailScreen(
                                                 Icon(
                                                     Icons.Filled.Check,
                                                     contentDescription = null,
-                                                    tint = Color.White,
+                                                    tint = NadiaTheme.colors.onAccent,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
@@ -836,13 +822,23 @@ fun RecipeDetailScreen(
             onDismissRequest = { showDeleteConfirm = false },
             containerColor = NadiaTheme.colors.surface,
             contentColor = NadiaTheme.colors.textPrimary,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp, bottom = 6.dp)
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(NadiaTheme.colors.divider)
+                )
+            }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -869,10 +865,13 @@ fun RecipeDetailScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, NadiaTheme.colors.divider)
+                        shape = RoundedCornerShape(25.dp),
+                        border = BorderStroke(0.75.dp, NadiaTheme.colors.divider),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = NadiaTheme.colors.glassSurface
+                        )
                     ) {
-                        Text("سيبها", color = NadiaTheme.colors.textPrimary, fontWeight = FontWeight.Bold)
+                        Text(s.keepItButton, color = NadiaTheme.colors.textPrimary, fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = {
@@ -887,13 +886,13 @@ fun RecipeDetailScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(25.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = HeartRed,
                             contentColor = Color.White
                         )
                     ) {
-                        Text("أيوة، امسحها", fontWeight = FontWeight.Bold)
+                        Text(s.yesDeleteButton, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -913,13 +912,13 @@ fun RecipeDetailScreen(
         val fieldColors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = EmeraldDark,
             unfocusedTextColor = EmeraldDark,
-            focusedContainerColor = NadiaTheme.colors.background,
-            unfocusedContainerColor = NadiaTheme.colors.background,
-            focusedBorderColor = EmeraldButton,
-            unfocusedBorderColor = EmeraldSecondary.copy(alpha = 0.45f),
-            focusedLabelColor = EmeraldButton,
+            focusedContainerColor = NadiaTheme.colors.background.copy(alpha = 0.85f),
+            unfocusedContainerColor = NadiaTheme.colors.background.copy(alpha = 0.72f),
+            focusedBorderColor = NadiaTheme.colors.accent,
+            unfocusedBorderColor = NadiaTheme.colors.divider,
+            focusedLabelColor = NadiaTheme.colors.accent,
             unfocusedLabelColor = EmeraldSecondary,
-            cursorColor = EmeraldButton
+            cursorColor = NadiaTheme.colors.accent
         )
 
         Dialog(
@@ -928,25 +927,40 @@ fun RecipeDetailScreen(
         ) {
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth(0.94f)
-                    .fillMaxHeight(0.86f)
+                    .fillMaxWidth(0.95f)
+                    .fillMaxHeight(0.88f)
                     .imePadding(),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
                 color = NadiaTheme.colors.surface,
-                shadowElevation = 8.dp
+                border = BorderStroke(0.5.dp, NadiaTheme.colors.glassBorder),
+                shadowElevation = 10.dp
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(18.dp)
+                        .padding(horizontal = 18.dp, vertical = 18.dp)
                 ) {
-                    Text(
-                        "تعديل الوصفة",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                        color = EmeraldDark
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "تعديل الوصفة",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 21.sp,
+                            color = EmeraldDark
+                        )
+                        FrostedCircularIconButton(
+                            icon = Icons.Filled.Close,
+                            contentDescription = s.cancelButton,
+                            tint = EmeraldDark,
+                            size = 38.dp,
+                            iconSize = 18.dp,
+                            onClick = { showEditDialog = false }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Column(
                         modifier = Modifier
@@ -957,8 +971,9 @@ fun RecipeDetailScreen(
                         OutlinedTextField(
                             value = editedTitle,
                             onValueChange = { editedTitle = it },
-                            label = { Text("اسم الأكلة") },
+                            label = { Text("اسم الوصفة") },
                             singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
                             colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -969,18 +984,19 @@ fun RecipeDetailScreen(
                             label = { Text("ملاحظات ماما") },
                             minLines = 2,
                             maxLines = 5,
+                            shape = RoundedCornerShape(16.dp),
                             colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        HorizontalDivider(color = EmeraldSecondary.copy(alpha = 0.2f))
+                        HorizontalDivider(color = NadiaTheme.colors.divider)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("المكونات", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
+                            Text(s.ingredientsTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
                             TextButton(
                                 onClick = {
                                     editedIngredients.add(Ingredient(name = "", amount = "حسب الرغبة", unit = ""))
@@ -1003,6 +1019,7 @@ fun RecipeDetailScreen(
                                     onValueChange = { editedIngredients[idx] = ing.copy(name = it) },
                                     label = { Text("المكوّن") },
                                     singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
                                     colors = fieldColors,
                                     modifier = Modifier.weight(1.3f)
                                 )
@@ -1011,6 +1028,7 @@ fun RecipeDetailScreen(
                                     onValueChange = { editedIngredients[idx] = ing.copy(amount = it.ifBlank { "حسب الرغبة" }) },
                                     label = { Text("الكمية") },
                                     singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
                                     colors = fieldColors,
                                     modifier = Modifier.weight(0.9f)
                                 )
@@ -1020,14 +1038,14 @@ fun RecipeDetailScreen(
                             }
                         }
 
-                        HorizontalDivider(color = EmeraldSecondary.copy(alpha = 0.2f))
+                        HorizontalDivider(color = NadiaTheme.colors.divider)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("الخطوات", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
+                            Text(s.stepsTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
                             TextButton(
                                 onClick = {
                                     editedSteps.add(Step(order = editedSteps.size + 1, description = ""))
@@ -1051,6 +1069,7 @@ fun RecipeDetailScreen(
                                     label = { Text("خطوة ${idx + 1}") },
                                     minLines = 1,
                                     maxLines = 4,
+                                    shape = RoundedCornerShape(14.dp),
                                     colors = fieldColors,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1061,46 +1080,39 @@ fun RecipeDetailScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { showEditDialog = false },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("إلغاء", color = EmeraldDark, fontWeight = FontWeight.Bold)
-                        }
-                        Button(
-                            onClick = {
-                                if (editedTitle.isNotBlank()) {
-                                    val cleanIngredients = editedIngredients
-                                        .map { it.copy(name = it.name.trim(), amount = it.amount.trim().ifBlank { "حسب الرغبة" }, unit = it.unit.trim()) }
-                                        .filter { it.name.isNotBlank() }
-                                    val cleanSteps = editedSteps
-                                        .mapIndexedNotNull { i, st ->
-                                            val desc = st.description.trim()
-                                            if (desc.isNotBlank()) Step(order = i + 1, description = desc) else null
-                                        }
-                                    onEdit(
-                                        recipe.copy(
-                                            title = editedTitle.trim(),
-                                            notes = editedNotes.trim(),
-                                            ingredients = cleanIngredients,
-                                            steps = cleanSteps
-                                        )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            if (editedTitle.isNotBlank()) {
+                                val cleanIngredients = editedIngredients
+                                    .map { it.copy(name = it.name.trim(), amount = it.amount.trim().ifBlank { "حسب الرغبة" }, unit = it.unit.trim()) }
+                                    .filter { it.name.isNotBlank() }
+                                val cleanSteps = editedSteps
+                                    .mapIndexedNotNull { i, st ->
+                                        val desc = st.description.trim()
+                                        if (desc.isNotBlank()) Step(order = i + 1, description = desc) else null
+                                    }
+                                onEdit(
+                                    recipe.copy(
+                                        title = editedTitle.trim(),
+                                        notes = editedNotes.trim(),
+                                        ingredients = cleanIngredients,
+                                        steps = cleanSteps
                                     )
-                                    showEditDialog = false
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldButton)
-                        ) {
-                            Text("حفظ", color = Color.White, fontWeight = FontWeight.Bold)
-                        }
+                                )
+                                showEditDialog = false
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(25.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NadiaTheme.colors.accent,
+                            contentColor = NadiaTheme.colors.onAccent
+                        )
+                    ) {
+                        Text("حفظ التعديلات", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
