@@ -379,7 +379,8 @@ fun RecipeDetailScreen(
     onFavoriteToggle: (Recipe) -> Unit,
     onBack: () -> Unit,
     allRecipes: List<Recipe> = emptyList(),
-    onOpenRecipe: (Recipe) -> Unit = {}
+    onOpenRecipe: (Recipe) -> Unit = {},
+    onRetryDishImage: (Recipe) -> Unit = {}
 ) {
     val context = LocalContext.current
     val s = LocalAppStrings.current
@@ -606,7 +607,20 @@ fun RecipeDetailScreen(
                                 )
                             }
                             recipe.imageStatus == "failed" -> {
-                                DishSketch(title = displayRecipe.title, modifier = Modifier.size(158.dp))
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    DishSketch(title = displayRecipe.title, modifier = Modifier.size(158.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = s.dishImageFailed,
+                                        fontSize = 14.sp,
+                                        color = EmeraldSecondary,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    TextButton(onClick = { onRetryDishImage(recipe) }) {
+                                        Text(text = s.retryDishImage, fontSize = 15.sp, color = EmeraldButton)
+                                    }
+                                }
                             }
                             else -> {
                                 // AI image is being drawn in the background.

@@ -15,6 +15,8 @@ import org.json.JSONObject
 import java.io.File
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import java.net.URLEncoder
+import kotlinx.coroutines.delay
 
 class GeminiRepository private constructor(
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -410,16 +412,20 @@ class GeminiRepository private constructor(
      */
     suspend fun generateDishImage(dishName: String): ByteArray? = withContext(ioDispatcher) {
         val apiKey = BuildConfig.GEMINI_API_KEY
-        if (apiKey.isBlank() || apiKey == "YOUR_GEMINI_API_KEY") return@withContext null
+        val hasKey = apiKey.isNotBlank() && apiKey != "YOUR_GEMINI_API_KEY"
         val cleanName = dishName.trim().ifBlank { return@withContext null }
+        // The free image service does not understand Arabic dish names, so
+        // ask the (free-tier) Gemini text model for a short English visual
+        // description based on the dish NAME only.
+        val englishDish = if (hasKey) describeDishInEnglish(apiKey, cleanName) ?: cleanName else cleanName
 
-        val prompt = "A delicate hand-drawn pencil sketch of the Egyptian home dish \"$cleanName\", " +
-            "based solely on the dish name. One serving plate or bowl of the dish, centered, " +
-            "fine graphite pencil lines with soft gentle shading on a plain warm-white background, " +
-            "calm minimal cookbook illustration, square composition. " +
+        val prompt = "Appetizing illustration of the Egyptian home dish \"$englishDish\". " +
+            "One serving plate or bowl of the dish, centered, clearly showing the main " +
+            "ingredients of the dish, warm home-cooking look, soft light, plain background, " +
+            "calm minimal cookbook style, square composition. " +
             "No text, no words, no letters, no people, no hands, no watermark."
 
-        for (model in IMAGE_MODELS) {
+        for (model in if (hasKey) IMAGE_MODELS else emptyList()) {
             try {
                 val requestJson = JSONObject().apply {
                     put(
@@ -468,9 +474,79 @@ class GeminiRepository private constructor(
                 }
                 if (bytes != null && bytes.isNotEmpty()) return@withContext bytes
             } catch (_: Exception) {
-                // Try the next image model; caller falls back to the sketch.
+                // Try the next image model.
             }
         }
-        null
+        // Gemini image output has no free tier, so a free-tier key always
+        // fails above. Fall back to the free Pollinations image service
+        // (no key; roughly one image per 45s per IP, so pace retries).
+        generateDishImageFree(cleanName, prompt)
+    }
+
+    /** Short English visual description of a dish, from its name only. */
+    private fun describeDishInEnglish(apiKey: String, dishName: String): String? {
+        return try {
+            val ask = "The Egyptian home dish is called \"$dishName\". " +
+                "Reply with ONLY a short English phrase naming the dish and its main " +
+                "visible ingredients as served on a plate, for example: " +
+                "\"rice topped with roasted chicken pieces\". No explanations."
+            val requestJson = JSONObject().apply {
+                put(
+                    "contents",
+                    JSONArray().put(
+                        JSONObject().put(
+                            "parts",
+                            JSONArray().put(JSONObject().put("text", ask))
+                        )
+                    )
+                )
+                put(
+                    "generationConfig",
+                    JSONObject().apply {
+                        put("temperature", 0.2)
+                        put("maxOutputTokens", 80)
+                    }
+                )
+            }
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models/$PRIMARY_MODEL:generateContent?key=$apiKey")
+                .post(requestJson.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val parts = JSONObject(response.body?.string().orEmpty())
+                    .optJSONArray("candidates")?.optJSONObject(0)
+                    ?.optJSONObject("content")?.optJSONArray("parts")
+                    ?: return@use null
+                val text = parts.optJSONObject(0)?.optString("text", "")?.trim()
+                    ?.trim('"', '\'', '.', ' ')
+                if (text.isNullOrBlank() || text.length > 160) null else text
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private suspend fun generateDishImageFree(dishName: String, prompt: String): ByteArray? {
+        val encoded = URLEncoder.encode(prompt, "UTF-8").replace("+", "%20")
+        val seed = (dishName.hashCode() and 0x7fffffff) % 100000
+        val url = "https://image.pollinations.ai/prompt/$encoded" +
+            "?width=768&height=768&nologo=true&seed=$seed"
+        repeat(4) { attempt ->
+            try {
+                val request = Request.Builder().url(url).get().build()
+                val result = client.newCall(request).execute().use { response ->
+                    val type = response.header("Content-Type").orEmpty()
+                    if (response.isSuccessful && type.startsWith("image/")) {
+                        response.body?.bytes()
+                    } else null
+                }
+                if (result != null && result.isNotEmpty()) return result
+            } catch (_: Exception) {
+                // Retry after pacing delay below.
+            }
+            if (attempt < 3) delay(50_000)
+        }
+        return null
     }
 }

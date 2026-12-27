@@ -620,7 +620,10 @@ private fun NadiaRecipesApp(
                 },
                 onBack = { selectedRecipe = null },
                 allRecipes = allRecipes,
-                onOpenRecipe = { linked -> selectedRecipe = linked }
+                onOpenRecipe = { linked -> selectedRecipe = linked },
+                onRetryDishImage = { r ->
+                    RecipeImageManager.enqueue(rootContext, repository, r, force = true)
+                }
             )
         } else {
             Box(modifier = Modifier.fillMaxSize()) {

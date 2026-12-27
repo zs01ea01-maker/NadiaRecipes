@@ -140,7 +140,12 @@ object RecipeImageManager {
     /** Decodes, downscales and stores the image as a compact JPEG. */
     private fun saveImage(context: Context, recipeId: String, bytes: ByteArray): String? {
         return try {
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+            val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+            // Crop the bottom strip (free-service watermark) before storing.
+            val cropH = (raw.height * 0.92f).toInt().coerceAtLeast(1)
+            val decoded = if (cropH < raw.height) {
+                Bitmap.createBitmap(raw, 0, 0, raw.width, cropH).also { raw.recycle() }
+            } else raw
             val scaled = if (maxOf(decoded.width, decoded.height) > MAX_DIMENSION) {
                 val ratio = MAX_DIMENSION.toFloat() / maxOf(decoded.width, decoded.height)
                 Bitmap.createScaledBitmap(
