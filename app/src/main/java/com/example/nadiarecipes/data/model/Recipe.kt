@@ -1,5 +1,6 @@
 package com.example.nadiarecipes.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverters
@@ -23,7 +24,12 @@ data class Recipe(
     val familyCode: String = "",
     val createdByRole: String = "mom",
     val isRecipe: Boolean = true,
-    val reason: String? = null
+    val reason: String? = null,
+    // AI dish image (generated in background from the dish name only).
+    // imageStatus: "none" | "pending" | "ready" | "failed"
+    val imageFilePath: String? = null,
+    @ColumnInfo(defaultValue = "'none'") val imageStatus: String = "none",
+    @ColumnInfo(defaultValue = "0") val imageUpdatedAt: Long = 0L
 )
 
 @Serializable

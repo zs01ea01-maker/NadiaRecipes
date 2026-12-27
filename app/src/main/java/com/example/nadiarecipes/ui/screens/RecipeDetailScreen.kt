@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.nadiarecipes.data.model.Recipe
 import com.example.nadiarecipes.ui.components.DishSketch
+import com.example.nadiarecipes.ui.components.RecipeArtwork
 import com.example.nadiarecipes.ui.components.FrostedCircularIconButton
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
@@ -596,7 +597,49 @@ fun RecipeDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        DishSketch(title = displayRecipe.title, modifier = Modifier.size(158.dp))
+                        when {
+                            recipe.imageStatus == "ready" && !recipe.imageFilePath.isNullOrBlank() -> {
+                                RecipeArtwork(
+                                    recipe = recipe,
+                                    modifier = Modifier.size(220.dp),
+                                    cornerRadius = 30.dp
+                                )
+                            }
+                            recipe.imageStatus == "failed" -> {
+                                DishSketch(title = displayRecipe.title, modifier = Modifier.size(158.dp))
+                            }
+                            else -> {
+                                // AI image is being drawn in the background.
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                    modifier = Modifier
+                                        .size(220.dp)
+                                        .clip(RoundedCornerShape(30.dp))
+                                        .background(NadiaTheme.colors.surface.copy(alpha = 0.45f))
+                                        .border(
+                                            1.dp,
+                                            NadiaTheme.colors.glassBorder,
+                                            RoundedCornerShape(30.dp)
+                                        )
+                                        .padding(24.dp)
+                                ) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(44.dp),
+                                        strokeWidth = 3.dp,
+                                        color = EmeraldButton
+                                    )
+                                    Text(
+                                        text = s.drawingDishImage,
+                                        fontSize = 16.sp,
+                                        color = EmeraldSecondary,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
                         Text(
                             text = displayRecipe.title,
                             fontSize = 34.sp,

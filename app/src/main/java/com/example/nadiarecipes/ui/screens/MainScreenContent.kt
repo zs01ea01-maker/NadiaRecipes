@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.example.nadiarecipes.data.model.Recipe
 import com.example.nadiarecipes.data.sync.FamilySyncManager
 import com.example.nadiarecipes.ui.components.DishSketch
+import com.example.nadiarecipes.ui.components.RecipeArtwork
 import com.example.nadiarecipes.ui.components.GlassNotificationButton
 import com.example.nadiarecipes.ui.components.GlassSettingsButton
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
@@ -409,7 +410,7 @@ private fun FavoriteShelfCard(
                     .padding(horizontal = 10.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                DishSketch(title = recipe.title, modifier = Modifier.size(72.dp))
+                RecipeArtwork(recipe = recipe, modifier = Modifier.size(72.dp))
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = recipe.title,
@@ -481,7 +482,7 @@ fun RecipeRowItem(
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DishSketch(title = recipe.title, modifier = Modifier.size(52.dp))
+        RecipeArtwork(recipe = recipe, modifier = Modifier.size(52.dp))
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

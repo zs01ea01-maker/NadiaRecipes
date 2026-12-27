@@ -17,6 +17,7 @@ import com.example.nadiarecipes.ui.components.LiquidGlassBottomBar
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
 import com.example.nadiarecipes.ui.components.LiquidNavItem
 import com.example.nadiarecipes.ui.components.DishSketch
+import com.example.nadiarecipes.ui.components.RecipeArtwork
 import com.example.nadiarecipes.ui.components.RecordingBlob
 import com.example.nadiarecipes.ui.components.VoiceWaveform
 import com.example.nadiarecipes.ui.theme.AppLanguage
@@ -106,7 +107,9 @@ import com.example.nadiarecipes.data.model.Ingredient
 import com.example.nadiarecipes.data.model.Recipe
 import com.example.nadiarecipes.data.model.Step
 import com.example.nadiarecipes.data.repository.GeminiRepository
+import com.example.nadiarecipes.data.image.RecipeImageManager
 import com.example.nadiarecipes.data.repository.RecipeRepository
+import com.example.nadiarecipes.data.sync.CloudRecipe
 import com.example.nadiarecipes.ui.screens.GlassCard
 import com.example.nadiarecipes.ui.screens.LiquidGlassOrbs
 import com.example.nadiarecipes.ui.screens.MainScreenContent
@@ -358,8 +361,11 @@ private fun NadiaRecipesApp(
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     // Always-on real-time TWO-WAY Firestore sync (auth -> full server pull -> real-time listener)
-    suspend fun upsertCloudRecipes(cloudTriples: List<Triple<Recipe, Int, String>>) {
-        for ((cloudRecipe, chunkCount, addedBy) in cloudTriples) {
+    suspend fun upsertCloudRecipes(cloudRecipes: List<CloudRecipe>) {
+        for (cloud in cloudRecipes) {
+            val cloudRecipe = cloud.recipe
+            val chunkCount = cloud.audioChunkCount
+            val addedBy = cloud.addedBy
             val existing = repository.getRecipeById(cloudRecipe.id)
             val localAudio = existing?.audioFilePath
                 ?.takeIf { java.io.File(it).exists() }
@@ -371,11 +377,34 @@ private fun NadiaRecipesApp(
                     )
                 } else null
 
+            // Dish image: keep the local one, download the family's newer one,
+            // and never let a cloud copy without an image wipe a local image.
+            val localImage = existing?.imageFilePath
+                ?.takeIf { java.io.File(it).exists() }
+            val downloadedImage = if (
+                cloud.imageChunkCount > 0 &&
+                (localImage == null || cloud.imageUpdatedAt > (existing?.imageUpdatedAt ?: 0L))
+            ) {
+                FamilySyncManager.ensureLocalImage(rootContext, cloudRecipe.id, cloud.imageChunkCount)
+            } else null
+            val mergedImagePath = downloadedImage ?: localImage
             val merged = cloudRecipe.copy(
                 familyCode = activeFamilyCode,
                 audioFilePath = localAudio,
                 isFavorite = existing?.isFavorite ?: false,
-                createdAt = existing?.createdAt?.takeIf { it > 0L } ?: cloudRecipe.createdAt
+                createdAt = existing?.createdAt?.takeIf { it > 0L } ?: cloudRecipe.createdAt,
+                imageFilePath = mergedImagePath,
+                imageStatus = when {
+                    mergedImagePath != null -> RecipeImageManager.STATUS_READY
+                    cloud.imageChunkCount > 0 -> RecipeImageManager.STATUS_FAILED
+                    else -> existing?.imageStatus ?: RecipeImageManager.STATUS_NONE
+                },
+                imageUpdatedAt = when {
+                    downloadedImage != null -> cloud.imageUpdatedAt
+                    mergedImagePath != null -> existing?.imageUpdatedAt ?: cloud.imageUpdatedAt
+                    cloud.imageChunkCount > 0 -> System.currentTimeMillis()
+                    else -> existing?.imageUpdatedAt ?: 0L
+                }
             )
             if (existing == null) {
                 repository.insertRecipe(merged)
@@ -389,6 +418,8 @@ private fun NadiaRecipesApp(
                 existing.steps != merged.steps ||
                 existing.notes != merged.notes ||
                 existing.transcript != merged.transcript ||
+                existing.imageFilePath != merged.imageFilePath ||
+                existing.imageStatus != merged.imageStatus ||
                 (existing.audioFilePath == null && merged.audioFilePath != null)
             ) {
                 repository.updateRecipe(merged)
@@ -470,6 +501,31 @@ private fun NadiaRecipesApp(
         onDispose { FamilySyncManager.stopListening() }
     }
 
+    // Generate dish images in the background for any recipe still missing one
+    // (freshly saved recipes and older recipes from before this feature).
+    LaunchedEffect(allRecipes) {
+        for (recipe in allRecipes) {
+            if (!RecipeImageManager.hasReadyImage(recipe)) {
+                RecipeImageManager.enqueue(rootContext, repository, recipe)
+            }
+        }
+        // Keep an open recipe page in sync when its image (or anything) updates.
+        selectedRecipe?.let { open ->
+            allRecipes.firstOrNull { it.id == open.id }?.let { fresh ->
+                if (fresh != open) selectedRecipe = fresh
+            }
+        }
+    }
+
+    // Opening a recipe retries a missing/failed image (throttled in the manager).
+    LaunchedEffect(selectedRecipe?.id) {
+        selectedRecipe?.let { recipe ->
+            if (!RecipeImageManager.hasReadyImage(recipe)) {
+                RecipeImageManager.enqueue(rootContext, repository, recipe)
+            }
+        }
+    }
+
     val filteredRecipes = remember(allRecipes, searchQuery) {
         val q = searchQuery.trim()
         if (q.isEmpty()) allRecipes
@@ -515,10 +571,19 @@ private fun NadiaRecipesApp(
             RecipeDetailScreen(
                 recipe = selectedRecipe!!,
                 onEdit = { updated ->
-                    val normalized = updated.copy(familyCode = activeFamilyCode)
+                    val titleChanged = selectedRecipe?.title != updated.title
+                    val normalized = updated.copy(
+                        familyCode = activeFamilyCode,
+                        imageFilePath = if (titleChanged) null else updated.imageFilePath,
+                        imageStatus = if (titleChanged) RecipeImageManager.STATUS_NONE else updated.imageStatus,
+                        imageUpdatedAt = if (titleChanged) 0L else updated.imageUpdatedAt
+                    )
                     selectedRecipe = normalized
                     scope.launch {
                         repository.updateRecipe(normalized)
+                        if (titleChanged) {
+                            RecipeImageManager.enqueue(rootContext, repository, normalized, force = true)
+                        }
                         FamilySyncManager.pushRecipe(rootContext, normalized)
                             .onFailure { err ->
                                 Log.e(APP_TAG, "Failed to sync edited recipe ${normalized.id}", err)
@@ -621,6 +686,7 @@ private fun NadiaRecipesApp(
                                 if (userName.isNotBlank()) FamilySyncManager.setRecipeAuthor(rootContext, normalized.id, userName)
                                 repository.insertRecipe(normalized)
                                 selectedRecipe = normalized
+                                RecipeImageManager.enqueue(rootContext, repository, normalized, force = true)
                                 FamilySyncManager.pushRecipe(rootContext, normalized)
                                     .onFailure { err ->
                                         Log.e(APP_TAG, "Failed to sync new recipe ${normalized.id}", err)
@@ -668,6 +734,9 @@ private fun NadiaRecipesApp(
                                 runCatching { repository.deleteAllRecipes() }
                                 runCatching {
                                     java.io.File(rootContext.filesDir, "saved_recipes_audio").deleteRecursively()
+                                }
+                                runCatching {
+                                    java.io.File(rootContext.filesDir, "recipe_images").deleteRecursively()
                                 }
                                 selectedRecipe = null
                                 familyMembers = emptyList()
@@ -798,7 +867,7 @@ private fun NadiaRecipesApp(
                                         .background(Brush.linearGradient(listOf(NadiaTheme.colors.accentSoft, NadiaTheme.colors.backgroundOrbSecondary))),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    DishSketch(title = r.title, modifier = Modifier.size(44.dp))
+                                    RecipeArtwork(recipe = r, modifier = Modifier.size(44.dp))
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

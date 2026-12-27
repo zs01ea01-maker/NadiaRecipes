@@ -11,7 +11,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +53,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -1048,6 +1052,34 @@ fun FrostedCircularIconButton(
         )
     }
 }
+/**
+ * Dish artwork: the AI-generated pencil-sketch image when it is ready,
+ * otherwise the code-drawn sketch (while generating or if generation failed).
+ */
+@Composable
+fun RecipeArtwork(
+    recipe: com.example.nadiarecipes.data.model.Recipe,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 16.dp
+) {
+    val bitmap = remember(recipe.imageFilePath, recipe.imageUpdatedAt, recipe.imageStatus) {
+        val path = recipe.imageFilePath
+        if (recipe.imageStatus == "ready" && !path.isNullOrBlank()) {
+            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+        } else null
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = recipe.title,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(cornerRadius))
+        )
+    } else {
+        DishSketch(title = recipe.title, modifier = modifier)
+    }
+}
+
 /**
  * Pencil-sketch drawing for a dish, drawn in code from the dish name only
  * (v13: no food emojis). Hand-drawn feel: double offset stroke + light hatching.

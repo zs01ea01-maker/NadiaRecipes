@@ -23,6 +23,14 @@ import java.util.Locale
 /**
  * Result of trying to join/enter a family with a username and family code.
  */
+data class CloudRecipe(
+    val recipe: Recipe,
+    val audioChunkCount: Int,
+    val addedBy: String,
+    val imageChunkCount: Int = 0,
+    val imageUpdatedAt: Long = 0L
+)
+
 sealed class JoinFamilyResult {
     data class Success(val userName: String, val familyCode: String) : JoinFamilyResult()
     data class UsernameTaken(val userName: String) : JoinFamilyResult()
@@ -50,6 +58,7 @@ object FamilySyncManager {
 
     private const val CHUNK_SIZE_BYTES = 450 * 1024
     private const val MAX_AUDIO_BYTES = 12 * 1024 * 1024
+    private const val MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
     private var recipesListener: ListenerRegistration? = null
     private var membersListener: ListenerRegistration? = null
@@ -323,6 +332,24 @@ object FamilySyncManager {
                     }
                 }
 
+                var imageChunkCount = 0
+                val imagePath = recipe.imageFilePath
+                if (!imagePath.isNullOrBlank()) {
+                    val imageFile = File(imagePath)
+                    if (imageFile.exists() && imageFile.length() in 1L..MAX_IMAGE_BYTES.toLong()) {
+                        val bytes = imageFile.readBytes()
+                        val chunks = bytes.toList().chunked(CHUNK_SIZE_BYTES)
+                        val chunksCol = recipeRef.collection("imageChunks")
+                        chunks.forEachIndexed { idx, chunk ->
+                            val b64 = Base64.encodeToString(chunk.toByteArray(), Base64.NO_WRAP)
+                            chunksCol.document(idx.toString())
+                                .set(hashMapOf("index" to idx, "data" to b64))
+                                .await()
+                        }
+                        imageChunkCount = chunks.size
+                    }
+                }
+
                 val data = hashMapOf<String, Any?>(
                     "id" to recipe.id,
                     "title" to recipe.title,
@@ -337,11 +364,16 @@ object FamilySyncManager {
                     "familyCode" to familyCode,
                     "addedBy" to addedBy,
                     "audioChunkCount" to audioChunkCount,
+                    // Only written when this device actually holds the image, so a
+                    // family member editing without the image never wipes it.
+                    "imageChunkCount" to imageChunkCount.takeIf { it > 0 },
+                    "imageUpdatedAt" to recipe.imageUpdatedAt.takeIf { imageChunkCount > 0 },
                     "createdAt" to recipe.createdAt,
                     "deleted" to false,
                     "updatedAt" to System.currentTimeMillis()
                 )
 
+                data.entries.removeAll { it.value == null }
                 recipeRef.set(data, SetOptions.merge()).await()
                 Log.i(TAG, "Pushed recipe ${recipe.id} to families/$familyCode/recipes")
                 Result.success(Unit)
@@ -375,13 +407,15 @@ object FamilySyncManager {
                     .collection("recipes")
                     .document(recipeId)
 
-                try {
-                    val chunks = recipeRef.collection("audioChunks").get().await()
-                    for (doc in chunks.documents) {
-                        doc.reference.delete().await()
+                for (collection in listOf("audioChunks", "imageChunks")) {
+                    try {
+                        val chunks = recipeRef.collection(collection).get().await()
+                        for (doc in chunks.documents) {
+                            doc.reference.delete().await()
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed clearing $collection for $recipeId", e)
                     }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed clearing audioChunks for $recipeId", e)
                 }
 
                 recipeRef.delete().await()
@@ -443,11 +477,55 @@ object FamilySyncManager {
             }
         }
 
+    suspend fun ensureLocalImage(context: Context, recipeId: String, imageChunkCount: Int): String? =
+        withContext(Dispatchers.IO) {
+            val familyCode = getFamilyCode(context)
+            if (familyCode.isBlank() || imageChunkCount <= 0 || !isFirebaseAvailable(context)) {
+                return@withContext null
+            }
+            val dir = File(context.filesDir, "recipe_images").apply { mkdirs() }
+            val localFile = File(dir, "$recipeId.jpg")
+            return@withContext try {
+                if (!ensureSignedIn(context)) return@withContext null
+                val snap = FirebaseFirestore.getInstance()
+                    .collection("families")
+                    .document(familyCode)
+                    .collection("recipes")
+                    .document(recipeId)
+                    .collection("imageChunks")
+                    .get()
+                    .await()
+
+                val ordered = snap.documents
+                    .sortedBy { it.getLong("index")?.toInt() ?: it.id.toIntOrNull() ?: 0 }
+                    .take(imageChunkCount)
+
+                if (ordered.size < imageChunkCount) return@withContext null
+
+                val tmp = File(dir, "$recipeId.jpg.tmp")
+                tmp.outputStream().use { out ->
+                    for (doc in ordered) {
+                        val b64 = doc.getString("data") ?: return@withContext null
+                        out.write(Base64.decode(b64, Base64.NO_WRAP))
+                    }
+                }
+                if (localFile.exists()) localFile.delete()
+                if (!tmp.renameTo(localFile)) {
+                    tmp.copyTo(localFile, overwrite = true)
+                    tmp.delete()
+                }
+                localFile.absolutePath
+            } catch (e: Exception) {
+                Log.e(TAG, "Image download failed for $recipeId", e)
+                null
+            }
+        }
+
     private fun parseCloudRecipeDoc(
         context: Context,
         doc: DocumentSnapshot,
         familyCode: String
-    ): Triple<Recipe, Int, String>? {
+    ): CloudRecipe? {
         return try {
             if (doc.getBoolean("deleted") == true || doc.getBoolean("isDeleted") == true) {
                 return null
@@ -457,6 +535,8 @@ object FamilySyncManager {
             val transcript = doc.getString("transcript") ?: ""
             val notes = doc.getString("notes") ?: ""
             val chunkCount = doc.getLong("audioChunkCount")?.toInt() ?: 0
+            val imageChunkCount = doc.getLong("imageChunkCount")?.toInt() ?: 0
+            val imageUpdatedAt = doc.getLong("imageUpdatedAt") ?: 0L
             val addedBy = doc.getString("addedBy").orEmpty()
             val createdAt = doc.getLong("createdAt")
                 ?: doc.getLong("updatedAt")
@@ -495,7 +575,7 @@ object FamilySyncManager {
                 createdAt = createdAt,
                 familyCode = familyCode
             )
-            Triple(recipe, chunkCount, addedBy)
+            CloudRecipe(recipe, chunkCount, addedBy, imageChunkCount, imageUpdatedAt)
         } catch (e: Exception) {
             Log.e(TAG, "Failed parsing cloud recipe ${doc.id}", e)
             null
@@ -509,7 +589,7 @@ object FamilySyncManager {
     suspend fun fetchAllRecipesOnce(
         context: Context,
         rawFamilyCode: String = getFamilyCode(context)
-    ): Result<List<Triple<Recipe, Int, String>>> = withContext(Dispatchers.IO) {
+    ): Result<List<CloudRecipe>> = withContext(Dispatchers.IO) {
         val familyCode = sanitizeFamilyCode(rawFamilyCode)
         if (!isFirebaseAvailable(context)) {
             return@withContext Result.success(emptyList())
@@ -544,7 +624,7 @@ object FamilySyncManager {
 
     fun startListening(
         context: Context,
-        onRecipesUpdated: (List<Triple<Recipe, Int, String>>) -> Unit,
+        onRecipesUpdated: (List<CloudRecipe>) -> Unit,
         onRecipeRemoved: (String) -> Unit = {},
         onMembersUpdated: (List<String>) -> Unit = {},
         onError: (Exception) -> Unit = {},

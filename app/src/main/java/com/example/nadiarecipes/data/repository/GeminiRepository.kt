@@ -32,6 +32,13 @@ class GeminiRepository private constructor(
         private const val PRIMARY_MODEL = "gemini-3.5-flash-lite"
         private const val FALLBACK_MODEL = "gemini-3.5-flash"
 
+        // Image-generation models, cheapest first; each is tried in turn.
+        private val IMAGE_MODELS = listOf(
+            "gemini-3.1-flash-lite-image",
+            "gemini-3.1-flash-image",
+            "gemini-2.5-flash-image"
+        )
+
         private fun languageName(language: AppLanguage): String = when (language) {
             AppLanguage.AR -> "Arabic"
             AppLanguage.EN -> "English"
@@ -394,5 +401,76 @@ class GeminiRepository private constructor(
         } catch (e: Exception) {
             Result.Error("فشل الاتصال: ${e.message}")
         }
+    }
+
+    /**
+     * Generates a calm pencil-sketch illustration of a dish from its NAME only.
+     * Returns raw image bytes, or null if every image model fails (offline,
+     * quota, or the API key has no image-generation access).
+     */
+    suspend fun generateDishImage(dishName: String): ByteArray? = withContext(ioDispatcher) {
+        val apiKey = BuildConfig.GEMINI_API_KEY
+        if (apiKey.isBlank() || apiKey == "YOUR_GEMINI_API_KEY") return@withContext null
+        val cleanName = dishName.trim().ifBlank { return@withContext null }
+
+        val prompt = "A delicate hand-drawn pencil sketch of the Egyptian home dish \"$cleanName\", " +
+            "based solely on the dish name. One serving plate or bowl of the dish, centered, " +
+            "fine graphite pencil lines with soft gentle shading on a plain warm-white background, " +
+            "calm minimal cookbook illustration, square composition. " +
+            "No text, no words, no letters, no people, no hands, no watermark."
+
+        for (model in IMAGE_MODELS) {
+            try {
+                val requestJson = JSONObject().apply {
+                    put(
+                        "contents",
+                        JSONArray().put(
+                            JSONObject().put(
+                                "parts",
+                                JSONArray().put(JSONObject().put("text", prompt))
+                            )
+                        )
+                    )
+                    put(
+                        "generationConfig",
+                        JSONObject().apply {
+                            put("responseModalities", JSONArray().put("TEXT").put("IMAGE"))
+                        }
+                    )
+                }
+                val request = Request.Builder()
+                    .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
+                    .post(requestJson.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+
+                val bytes = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val body = response.body?.string().orEmpty()
+                    val parts = JSONObject(body)
+                        .optJSONArray("candidates")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("content")
+                        ?.optJSONArray("parts")
+                        ?: return@use null
+                    var found: ByteArray? = null
+                    for (i in 0 until parts.length()) {
+                        val part = parts.optJSONObject(i) ?: continue
+                        val inline = part.optJSONObject("inlineData")
+                            ?: part.optJSONObject("inline_data")
+                            ?: continue
+                        val data = inline.optString("data", "")
+                        if (data.isNotBlank()) {
+                            found = Base64.getDecoder().decode(data)
+                            break
+                        }
+                    }
+                    found
+                }
+                if (bytes != null && bytes.isNotEmpty()) return@withContext bytes
+            } catch (_: Exception) {
+                // Try the next image model; caller falls back to the sketch.
+            }
+        }
+        null
     }
 }
