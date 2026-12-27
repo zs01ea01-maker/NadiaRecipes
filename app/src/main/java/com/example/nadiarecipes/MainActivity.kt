@@ -505,7 +505,7 @@ private fun NadiaRecipesApp(
     // (freshly saved recipes and older recipes from before this feature).
     LaunchedEffect(allRecipes) {
         for (recipe in allRecipes) {
-            if (!RecipeImageManager.hasReadyImage(recipe)) {
+            if (RecipeImageManager.needsImage(recipe)) {
                 RecipeImageManager.enqueue(rootContext, repository, recipe)
             }
         }
@@ -520,7 +520,7 @@ private fun NadiaRecipesApp(
     // Opening a recipe retries a missing/failed image (throttled in the manager).
     LaunchedEffect(selectedRecipe?.id) {
         selectedRecipe?.let { recipe ->
-            if (!RecipeImageManager.hasReadyImage(recipe)) {
+            if (RecipeImageManager.needsImage(recipe)) {
                 RecipeImageManager.enqueue(rootContext, repository, recipe)
             }
         }

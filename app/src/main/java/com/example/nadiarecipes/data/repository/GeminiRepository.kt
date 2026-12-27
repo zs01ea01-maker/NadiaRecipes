@@ -417,12 +417,18 @@ class GeminiRepository private constructor(
         // The free image service does not understand Arabic dish names, so
         // ask the (free-tier) Gemini text model for a short English visual
         // description based on the dish NAME only.
-        val englishDish = if (hasKey) describeDishInEnglish(apiKey, cleanName) ?: cleanName else cleanName
+        val englishDish = knownDishDescription(cleanName)
+            ?: if (hasKey) describeDishInEnglish(apiKey, cleanName) ?: cleanName else cleanName
 
-        val prompt = "Appetizing illustration of the Egyptian home dish \"$englishDish\". " +
-            "One serving plate or bowl of the dish, centered, clearly showing the main " +
-            "ingredients of the dish, warm home-cooking look, soft light, plain background, " +
-            "calm minimal cookbook style, square composition. " +
+        // A drawn sketch ONLY: never a food photograph. The result is also
+        // converted to a pencil sketch on-device before saving, so even if
+        // the service returns a photo it ends up looking hand-drawn.
+        val prompt = "Hand-drawn pencil sketch illustration of $englishDish. " +
+            "Simple graphite line art with cross-hatching shading on a plain white " +
+            "background, monochrome black-and-white drawing, vintage cookbook " +
+            "illustration, the dish itself centered and clearly recognizable, " +
+            "square composition. A drawing only: not a photograph, not realistic, " +
+            "no color, no photographic plate, no table, no scenery. " +
             "No text, no words, no letters, no people, no hands, no watermark."
 
         for (model in if (hasKey) IMAGE_MODELS else emptyList()) {
@@ -481,6 +487,72 @@ class GeminiRepository private constructor(
         // fails above. Fall back to the free Pollinations image service
         // (no key; roughly one image per 45s per IP, so pace retries).
         generateDishImageFree(cleanName, prompt)
+    }
+
+
+    /**
+     * Precise English visual descriptions for well-known dishes, matched from
+     * the dish NAME only. The free image service does not know Egyptian dish
+     * names, and a vague description produces the wrong dish.
+     */
+    private fun knownDishDescription(dishName: String): String? {
+        val n = dishName.lowercase()
+            .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+            .replace('ة', 'ه').replace('ى', 'ي')
+        fun has(vararg words: String) = words.any { it in n }
+        return when {
+            has("ورق عنب", "ورق العنب") ->
+                "neat rows of small stuffed grape leaf rolls (dolma) with lemon slices"
+            has("بيتزا", "pizza") ->
+                "a whole round pizza with melted mozzarella cheese, tomato sauce and basil, seen from above"
+            has("محشي") ->
+                "Egyptian stuffed vegetables: zucchini, eggplant and peppers filled with rice"
+            has("بشاميل") ->
+                "a baked pasta dish with creamy bechamel sauce, golden top, in a baking dish"
+            has("كشري", "كشرى") ->
+                "Egyptian koshari: rice, lentils, pasta and chickpeas topped with crispy fried onions"
+            has("ملوخيه", "ملوخية") ->
+                "a bowl of green molokhia soup with rice and chicken beside it"
+            has("طعميه", "طعمية", "فلافل") ->
+                "crispy round falafel patties (taameya) with sesame seeds"
+            has("فول") ->
+                "a bowl of Egyptian ful medames fava beans with olive oil and lemon"
+            has("رز وفراخ", "ارز وفراخ", "رز بالفراخ", "فراخ ورز") ->
+                "a serving plate of fluffy rice topped with golden roasted chicken pieces"
+            has("فراخ مشويه", "فراخ مشوية", "دجاج مشوي") ->
+                "grilled chicken pieces with grill marks"
+            has("مكرونه", "مكرونة", "باستا", "اسباجتي") ->
+                "a plate of pasta with tomato sauce"
+            has("كبسه", "كبسة") ->
+                "kabsa spiced rice with chicken pieces and raisins"
+            has("فته", "فتة") ->
+                "Egyptian fattah: rice and crispy bread with tomato garlic sauce and meat"
+            has("مسقعه", "مسقعة") ->
+                "Egyptian moussaka: baked eggplant layers with minced meat and tomato sauce"
+            has("كنافه", "كنافة") ->
+                "kunafa dessert with shredded pastry and nuts"
+            has("بسبوسه", "بسبوسة") ->
+                "basbousa semolina cake squares with almonds"
+            has("ام علي", "أم علي") ->
+                "Om Ali Egyptian bread pudding with nuts and raisins in a clay bowl"
+            has("شكشوكه", "شكشوكة") ->
+                "shakshuka: eggs poached in tomato and pepper sauce in a pan"
+            has("جمبري", "روبيان") ->
+                "cooked shrimp with lemon wedges"
+            has("سمك") ->
+                "a whole grilled fish with lemon slices"
+            has("كفته", "كفتة") ->
+                "grilled kofta minced meat skewers"
+            has("شاورما") ->
+                "chicken shawarma wrap sandwich cut in half"
+            has("برجر") ->
+                "a beef burger sandwich with lettuce and tomato"
+            has("سلطه", "سلطة") ->
+                "a fresh chopped vegetable salad bowl"
+            has("شوربه", "شوربة") ->
+                "a bowl of hot soup with steam rising"
+            else -> null
+        }
     }
 
     /** Short English visual description of a dish, from its name only. */

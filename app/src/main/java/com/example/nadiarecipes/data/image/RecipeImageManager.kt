@@ -31,6 +31,12 @@ object RecipeImageManager {
     private const val MAX_DIMENSION = 1024
     private const val RETRY_AFTER_MS = 10 * 60 * 1000L
 
+    /**
+     * Images generated before this moment used the old photo style (v2.3.1)
+     * and are regenerated once in the pencil-sketch style (v2.3.2).
+     */
+    private const val SKETCH_STYLE_SINCE_MS = 1798413537086L
+
     const val STATUS_NONE = "none"
     const val STATUS_PENDING = "pending"
     const val STATUS_READY = "ready"
@@ -48,6 +54,10 @@ object RecipeImageManager {
             !recipe.imageFilePath.isNullOrBlank() &&
             File(recipe.imageFilePath).exists()
 
+    /** True when the recipe has no image yet, or only an old photo-style one. */
+    fun needsImage(recipe: Recipe): Boolean =
+        !hasReadyImage(recipe) || recipe.imageUpdatedAt < SKETCH_STYLE_SINCE_MS
+
     /**
      * Queues image generation for [recipe] unless it already has a ready image,
      * is already queued, or failed very recently (unless [force]).
@@ -58,7 +68,7 @@ object RecipeImageManager {
         recipe: Recipe,
         force: Boolean = false
     ) {
-        if (hasReadyImage(recipe)) return
+        if (!needsImage(recipe)) return
         if (!force && recipe.imageStatus == STATUS_FAILED &&
             System.currentTimeMillis() - recipe.imageUpdatedAt < RETRY_AFTER_MS
         ) return
@@ -83,14 +93,17 @@ object RecipeImageManager {
         recipeId: String
     ) {
         val recipe = repository.getRecipeById(recipeId) ?: return
-        if (hasReadyImage(recipe)) return
+        if (!needsImage(recipe)) return
 
-        repository.updateRecipe(
-            recipe.copy(
-                imageStatus = STATUS_PENDING,
-                imageUpdatedAt = System.currentTimeMillis()
+        // Keep showing the old image while its sketch replacement generates.
+        if (!hasReadyImage(recipe)) {
+            repository.updateRecipe(
+                recipe.copy(
+                    imageStatus = STATUS_PENDING,
+                    imageUpdatedAt = System.currentTimeMillis()
+                )
             )
-        )
+        }
 
         val bytes = GeminiRepository.getInstance().generateDishImage(recipe.title)
         if (bytes == null) {
@@ -156,10 +169,12 @@ object RecipeImageManager {
                 )
             } else decoded
 
+            val sketch = toPencilSketch(scaled)
             val file = File(imageDir(context), "$recipeId.jpg")
             FileOutputStream(file).use { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                sketch.compress(Bitmap.CompressFormat.JPEG, 85, out)
             }
+            if (sketch !== scaled) sketch.recycle()
             if (scaled !== decoded) scaled.recycle()
             decoded.recycle()
             file.absolutePath
@@ -167,5 +182,53 @@ object RecipeImageManager {
             Log.e(TAG, "Failed saving dish image for $recipeId", e)
             null
         }
+    }
+
+    /**
+     * Converts any generated image into a pencil-sketch look on-device:
+     * grayscale, inverted and blurred, then colour-dodged over the original
+     * grayscale. This guarantees a hand-drawn result even when the image
+     * service returns a photograph.
+     */
+    private fun toPencilSketch(source: Bitmap): Bitmap {
+        val width = source.width
+        val height = source.height
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        val gray = IntArray(pixels.size)
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            gray[i] = (r * 299 + g * 587 + b * 114) / 1000
+        }
+        // Blur the inverted grayscale by downscaling then upscaling smoothly.
+        val grayBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val grayPixels = IntArray(pixels.size) { i ->
+            val v = 255 - gray[i]
+            (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        grayBitmap.setPixels(grayPixels, 0, width, 0, 0, width, height)
+        val smallW = maxOf(1, width / 24)
+        val smallH = maxOf(1, height / 24)
+        val small = Bitmap.createScaledBitmap(grayBitmap, smallW, smallH, true)
+        val blurred = Bitmap.createScaledBitmap(small, width, height, true)
+        val blurredPixels = IntArray(pixels.size)
+        blurred.getPixels(blurredPixels, 0, width, 0, 0, width, height)
+        val out = IntArray(pixels.size)
+        for (i in pixels.indices) {
+            val invBlur = blurredPixels[i] and 0xFF
+            val denom = maxOf(255 - invBlur, 1)
+            var v = gray[i] * 255 / denom
+            if (v > 255) v = 255
+            out[i] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        result.setPixels(out, 0, width, 0, 0, width, height)
+        grayBitmap.recycle()
+        small.recycle()
+        blurred.recycle()
+        return result
     }
 }
