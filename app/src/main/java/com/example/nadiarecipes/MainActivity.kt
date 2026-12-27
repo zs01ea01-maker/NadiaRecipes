@@ -195,6 +195,12 @@ class MainActivity : ComponentActivity() {
         val recorder = AudioRecorderHelper(applicationContext)
 
         val prefs = getSharedPreferences("nadia_prefs", Context.MODE_PRIVATE)
+        // Reconcile launcher icon with the saved theme on every start, so devices
+        // that ended up with two enabled aliases (old bug) get cleaned up.
+        switchLauncherIcon(
+            applicationContext,
+            AppThemeMode.fromKey(prefs.getString("theme_mode", "sunset"))
+        )
         setContent {
             var themeMode by remember {
                 mutableStateOf(AppThemeMode.fromKey(prefs.getString("theme_mode", "sunset")))
@@ -591,6 +597,7 @@ private fun NadiaRecipesApp(
 
                     AppTab.ADD -> AddRecipeTab(
                         familyCode = activeFamilyCode,
+                        language = currentLanguage,
                         geminiRepository = geminiRepository,
                         recorder = recorder,
                         isRecording = isRecording,
@@ -1554,26 +1561,36 @@ private fun MoreTab(
 private fun switchLauncherIcon(context: Context, mode: AppThemeMode) {
     val pm = context.packageManager
     val pkg = context.packageName
-    val aliases = mapOf(
-        AppThemeMode.SUNSET to ComponentName(pkg, "$pkg.MainActivitySunset"),
-        AppThemeMode.PEARL to ComponentName(pkg, "$pkg.MainActivityLight"),
-        AppThemeMode.OBSIDIAN to ComponentName(pkg, "$pkg.MainActivityDark"),
-        AppThemeMode.FAMILY_SUNSET to ComponentName(pkg, "$pkg.MainActivityDark")
+    val targetName = when (mode) {
+        AppThemeMode.FAMILY_SUNSET -> "MainActivitySunset"
+        AppThemeMode.OBSIDIAN -> "MainActivityDark"
+        AppThemeMode.SUNSET -> "MainActivityLight"
+        AppThemeMode.PEARL -> "MainActivityTerracotta"
+    }
+    val allAliases = listOf(
+        "MainActivityTerracotta",
+        "MainActivitySage",
+        "MainActivityEspresso",
+        "MainActivityLavender",
+        "MainActivityEmerald",
+        "MainActivitySunset",
+        "MainActivityLight",
+        "MainActivityDark"
     )
-    val legacyAliases = emptyList<ComponentName>()
+    // Enable the target first so the launcher never has zero icons,
+    // then disable every other alias. Each component is isolated in its
+    // own runCatching so one failure cannot leave duplicates behind.
     runCatching {
-        val targetComp = aliases[mode]
-        aliases.values.distinct().forEach { comp ->
-            val state = if (comp == targetComp) {
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            }
-            pm.setComponentEnabledSetting(comp, state, PackageManager.DONT_KILL_APP)
-        }
-        legacyAliases.forEach { comp ->
+        pm.setComponentEnabledSetting(
+            ComponentName(pkg, "$pkg.$targetName"),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
+        )
+    }
+    allAliases.filter { it != targetName }.forEach { aliasName ->
+        runCatching {
             pm.setComponentEnabledSetting(
-                comp,
+                ComponentName(pkg, "$pkg.$aliasName"),
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 PackageManager.DONT_KILL_APP
             )
@@ -1584,6 +1601,7 @@ private fun switchLauncherIcon(context: Context, mode: AppThemeMode) {
 @Composable
 private fun AddRecipeTab(
     familyCode: String,
+    language: AppLanguage,
     geminiRepository: GeminiRepository,
     recorder: AudioRecorderHelper,
     isRecording: Boolean,
@@ -1686,7 +1704,7 @@ private fun AddRecipeTab(
         }
     }
 
-    val listener = remember {
+    val listener = remember(language, familyCode) {
         object : AudioRecorderHelper.OnRecordingListener {
             override fun onRecordingStarted(audioFile: File) {
                 onAudioPathChange(audioFile.absolutePath)
@@ -1714,18 +1732,23 @@ private fun AddRecipeTab(
                     isAnalyzing = true
                     errorMessage = null
                     scope.launch {
-                        when (val res = geminiRepository.processAudioPartsToRecipe(filesToAnalyze)) {
+                        when (val res = geminiRepository.processAudioPartsToRecipe(filesToAnalyze, language)) {
                             is GeminiRepository.Result.Success -> {
-                                val permanentAudioPath = persistRecipeAudio(context, filesToAnalyze.last())
-                                val recipe = mapToRecipe(res.recipe, permanentAudioPath, familyCode)
-                                val isValidRecipe = recipe.ingredients.isNotEmpty() || recipe.steps.isNotEmpty()
-                                if (!isValidRecipe) {
-                                    errorMessage = "لا توجد مقادير أو خطوات في التسجيل — جربي تسجيل تاني وتحكي المقادير أو الخطوات."
+                                if (isExplicitlyNotRecipe(res.recipe)) {
+                                    errorMessage = s.notRecipeText
                                     previewRecipe = null
                                 } else {
-                                    DraftRecordingStore.clearDraft(context)
-                                    onDraftChanged()
-                                    previewRecipe = recipe
+                                    val recipeDraft = mapToRecipe(res.recipe, null, familyCode, language)
+                                    val isValidRecipe = recipeDraft.ingredients.isNotEmpty() || recipeDraft.steps.isNotEmpty()
+                                    if (!isValidRecipe) {
+                                        errorMessage = s.notRecipeText
+                                        previewRecipe = null
+                                    } else {
+                                        val permanentAudioPath = persistRecipeAudio(context, filesToAnalyze.last())
+                                        DraftRecordingStore.clearDraft(context)
+                                        onDraftChanged()
+                                        previewRecipe = recipeDraft.copy(audioFilePath = permanentAudioPath)
+                                    }
                                 }
                             }
                             is GeminiRepository.Result.Error -> {
@@ -1949,18 +1972,23 @@ private fun AddRecipeTab(
                                         isAnalyzing = true
                                         errorMessage = null
                                         scope.launch {
-                                            when (val res = geminiRepository.processAudioPartsToRecipe(filesToSend)) {
+                                            when (val res = geminiRepository.processAudioPartsToRecipe(filesToSend, language)) {
                                                 is GeminiRepository.Result.Success -> {
-                                                    val permanentAudioPath = persistRecipeAudio(context, filesToSend.last())
-                                                    val recipe = mapToRecipe(res.recipe, permanentAudioPath, familyCode)
-                                                    val isValidRecipe = recipe.ingredients.isNotEmpty() || recipe.steps.isNotEmpty()
-                                                    if (!isValidRecipe) {
-                                                        errorMessage = "لا توجد مقادير أو خطوات في التسجيل — جربي تسجيل تاني وتحكي المقادير أو الخطوات."
+                                                    if (isExplicitlyNotRecipe(res.recipe)) {
+                                                        errorMessage = s.notRecipeText
                                                         previewRecipe = null
                                                     } else {
-                                                        DraftRecordingStore.clearDraft(context)
-                                                        onDraftChanged()
-                                                        previewRecipe = recipe
+                                                        val recipeDraft = mapToRecipe(res.recipe, null, familyCode, language)
+                                                        val isValidRecipe = recipeDraft.ingredients.isNotEmpty() || recipeDraft.steps.isNotEmpty()
+                                                        if (!isValidRecipe) {
+                                                            errorMessage = s.notRecipeText
+                                                            previewRecipe = null
+                                                        } else {
+                                                            val permanentAudioPath = persistRecipeAudio(context, filesToSend.last())
+                                                            DraftRecordingStore.clearDraft(context)
+                                                            onDraftChanged()
+                                                            previewRecipe = recipeDraft.copy(audioFilePath = permanentAudioPath)
+                                                        }
                                                     }
                                                 }
                                                 is GeminiRepository.Result.Error -> {
@@ -2226,17 +2254,22 @@ private fun AddRecipeTab(
                                     isAnalyzing = true
                                     errorMessage = null
                                     scope.launch {
-                                        val result = parseFreeTextWithGemini(freeText.trim(), familyCode)
+                                        val result = parseFreeTextWithGemini(freeText.trim(), familyCode, language)
                                         result.onSuccess { r ->
                                             val isValidRecipe = r.ingredients.isNotEmpty() || r.steps.isNotEmpty()
                                             if (!isValidRecipe) {
-                                                errorMessage = "لا توجد مقادير أو خطوات واضحة في الوصفة — جربي تاني."
+                                                errorMessage = s.notRecipeText
                                                 previewRecipe = null
                                             } else {
                                                 previewRecipe = r
                                             }
                                         }.onFailure { err ->
-                                            errorMessage = err.message ?: "فشل تحويل الوصفة."
+                                            errorMessage = if (err is NotRecipeException) {
+                                                s.notRecipeText
+                                            } else {
+                                                err.message ?: "فشل تحويل الوصفة."
+                                            }
+                                            if (err is NotRecipeException) previewRecipe = null
                                         }
                                         isAnalyzing = false
                                     }
@@ -2384,8 +2417,29 @@ private fun AddRecipeTab(
     }
 }
 
-private fun mapToRecipe(map: Map<String, Any>, audioPath: String?, familyCode: String): Recipe {
-    val title = (map["title"] as? String)?.takeIf { it.isNotBlank() } ?: "وصفة جديدة"
+private class NotRecipeException : Exception("NOT_RECIPE")
+
+private fun isExplicitlyNotRecipe(map: Map<String, Any>): Boolean {
+    val value = map["isRecipe"] ?: return false
+    return value == false || (value is String && value.equals("false", ignoreCase = true))
+}
+
+/** (defaultTitle, defaultIngredientName, unspecified) in the UI language. */
+private fun recipeDefaults(language: AppLanguage): Triple<String, String, String> = when (language) {
+    AppLanguage.AR -> Triple("وصفة جديدة", "مكون", "غير محدد")
+    AppLanguage.EN -> Triple("New recipe", "Ingredient", "Not specified")
+    AppLanguage.DE -> Triple("Neues Rezept", "Zutat", "Nicht angegeben")
+    AppLanguage.RU -> Triple("Новый рецепт", "Ингредиент", "Не указано")
+}
+
+private fun mapToRecipe(
+    map: Map<String, Any>,
+    audioPath: String?,
+    familyCode: String,
+    language: AppLanguage
+): Recipe {
+    val (defaultTitle, defaultIngredient, unspecified) = recipeDefaults(language)
+    val title = (map["title"] as? String)?.takeIf { it.isNotBlank() } ?: defaultTitle
     val transcript = (map["transcript"] as? String) ?: ""
     val notes = (map["notes"] as? String) ?: ""
     val rawIngs = map["ingredients"] as? List<*> ?: emptyList<Any>()
@@ -2393,12 +2447,12 @@ private fun mapToRecipe(map: Map<String, Any>, audioPath: String?, familyCode: S
         when (item) {
             is Ingredient -> item
             is Map<*, *> -> Ingredient(
-                name = (item["name"] as? String)?.ifBlank { "مكون" } ?: return@mapNotNull null,
-                amount = (item["amount"] ?: item["quantity"])?.toString()?.ifBlank { "غير محدد" } ?: "غير محدد",
-                unit = item["unit"]?.toString()?.ifBlank { "غير محدد" } ?: "غير محدد",
+                name = (item["name"] as? String)?.ifBlank { defaultIngredient } ?: return@mapNotNull null,
+                amount = (item["amount"] ?: item["quantity"])?.toString()?.ifBlank { unspecified } ?: unspecified,
+                unit = item["unit"]?.toString()?.ifBlank { unspecified } ?: unspecified,
                 grams = (item["grams"] as? Number)?.toInt()
             )
-            is String -> Ingredient(name = item, amount = "غير محدد", unit = "غير محدد")
+            is String -> Ingredient(name = item, amount = unspecified, unit = unspecified)
             else -> null
         }
     }
@@ -2439,14 +2493,39 @@ private fun persistRecipeAudio(context: Context, sourceFile: File): String? {
     }
 }
 
-private suspend fun parseFreeTextWithGemini(rawText: String, familyCode: String): kotlin.Result<Recipe> =
+private suspend fun parseFreeTextWithGemini(
+    rawText: String,
+    familyCode: String,
+    language: AppLanguage
+): kotlin.Result<Recipe> =
     withContext(Dispatchers.IO) {
         try {
             val apiKey = BuildConfig.GEMINI_API_KEY
             if (apiKey.isBlank()) {
                 return@withContext kotlin.Result.failure(Exception("Missing Gemini API key"))
             }
-            val prompt = "Extract Egyptian recipe as strict JSON only (no markdown, no code blocks, no extra text): {\"title\":\"\",\"ingredients\":[{\"name\":\"\",\"amount\":\"\",\"unit\":\"\",\"grams\":null}],\"steps\":[\"\"],\"transcript\":\"\",\"notes\":\"\"}. Extract EXACTLY: the dish title mentioned, split ALL mixed sentences into separate ingredients AND steps, break steps into small atomic actions, capture all cooking tips/timings/heat levels/serving notes in notes. Use 'غير محدد' ONLY when quantity truly not mentioned. Text:\n$rawText"
+            val languageName = when (language) {
+                AppLanguage.AR -> "Arabic"
+                AppLanguage.EN -> "English"
+                AppLanguage.DE -> "German (Deutsch)"
+                AppLanguage.RU -> "Russian (Русский)"
+            }
+            val (defaultTitle, defaultIngredient, unspecified) = recipeDefaults(language)
+            val prompt = "Extract a food recipe as strict JSON only (no markdown, no code blocks, no extra text): " +
+                "{\"isRecipe\":true,\"rejectionReason\":\"\",\"title\":\"\"," +
+                "\"ingredients\":[{\"name\":\"\",\"amount\":\"\",\"unit\":\"\",\"grams\":null}]," +
+                "\"steps\":[\"\"],\"transcript\":\"\",\"notes\":\"\"}. " +
+                "FIRST decide isRecipe: true ONLY if the text is actually about preparing a food or drink dish " +
+                "(ingredients and/or cooking steps). If it is not a food recipe (general chat, news, a story, " +
+                "anything unrelated to cooking), set isRecipe=false, put a short rejectionReason in $languageName, " +
+                "set title=\"\", ingredients=[], steps=[], notes=\"\", and NEVER invent a dish, ingredients or steps. " +
+                "If isRecipe=true: title, every ingredient name/amount/unit, every step and notes MUST all be written " +
+                "in $languageName only (translate them if the source text is in another language). Extract EXACTLY: " +
+                "the dish title mentioned, split ALL mixed sentences into separate ingredients AND steps, break steps " +
+                "into small atomic actions, capture all cooking tips/timings/heat levels/serving notes in notes. " +
+                "Use '$unspecified' ONLY when a quantity or unit is truly not mentioned. " +
+                "transcript must be the user's original text copied verbatim in its original language, " +
+                "never translated or rewritten. Text:\n$rawText"
             val bodyJson = JSONObject()
                 .put(
                     "contents",
@@ -2482,13 +2561,16 @@ private suspend fun parseFreeTextWithGemini(rawText: String, familyCode: String)
                         .getJSONObject(0).getString("text").trim()
                     textOut = textOut.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
                     val parsed = JSONObject(textOut)
+                    if (parsed.has("isRecipe") && !parsed.optBoolean("isRecipe", true)) {
+                        return@withContext kotlin.Result.failure(NotRecipeException())
+                    }
                     val ingsArr = parsed.optJSONArray("ingredients") ?: JSONArray()
                     val ingredients = (0 until ingsArr.length()).map { i ->
                         val obj = ingsArr.getJSONObject(i)
                         Ingredient(
-                            name = obj.optString("name", "مكون"),
-                            amount = obj.optString("amount", "غير محدد").ifBlank { "غير محدد" },
-                            unit = obj.optString("unit", "غير محدد").ifBlank { "غير محدد" },
+                            name = obj.optString("name", "").ifBlank { defaultIngredient },
+                            amount = obj.optString("amount", "").ifBlank { unspecified },
+                            unit = obj.optString("unit", "").ifBlank { unspecified },
                             grams = if (obj.isNull("grams")) null else obj.optInt("grams")
                         )
                     }
@@ -2499,7 +2581,7 @@ private suspend fun parseFreeTextWithGemini(rawText: String, familyCode: String)
                     return@withContext kotlin.Result.success(
                         Recipe(
                             id = UUID.randomUUID().toString(),
-                            title = parsed.optString("title", "وصفة جديدة").ifBlank { "وصفة جديدة" },
+                            title = parsed.optString("title", "").ifBlank { defaultTitle },
                             ingredients = ingredients,
                             steps = steps,
                             transcript = parsed.optString("transcript", rawText),

@@ -47,6 +47,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -205,6 +206,100 @@ private fun DetailGlassCard(
         cornerRadius = 26.dp
     ) {
         Column(modifier = Modifier.padding(horizontal = 19.dp, vertical = 19.dp), content = content)
+    }
+}
+
+/** Large clean rounded glass field used by the edit-recipe sheet (v13 / add-page language). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditGlassField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    fontSize: androidx.compose.ui.unit.TextUnit = 17.sp
+) {
+    val c = NadiaTheme.colors
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label?.let { { Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) } },
+        placeholder = placeholder?.let { { Text(it, fontSize = fontSize, color = c.textMuted) } },
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        shape = RoundedCornerShape(18.dp),
+        textStyle = androidx.compose.ui.text.TextStyle(
+            fontSize = fontSize,
+            lineHeight = (fontSize.value * 1.45f).sp,
+            fontWeight = FontWeight.Medium
+        ),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = c.textPrimary,
+            unfocusedTextColor = c.textPrimary,
+            focusedContainerColor = c.glassSurfaceStrong,
+            unfocusedContainerColor = c.glassSurface,
+            focusedBorderColor = c.accent,
+            unfocusedBorderColor = c.glassBorder,
+            focusedLabelColor = c.accent,
+            unfocusedLabelColor = c.textSecondary,
+            cursorColor = c.accent
+        ),
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+/** Section title + calm glass "add" pill for the edit sheet. */
+@Composable
+private fun EditSectionHeader(title: String, addLabel: String, onAdd: () -> Unit) {
+    val c = NadiaTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = c.textPrimary)
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(c.accentSoft)
+                .border(0.75.dp, c.glassBorder, RoundedCornerShape(999.dp))
+                .clickable(onClick = onAdd)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+            Text(addLabel, color = c.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+    }
+}
+
+/** Small round glass icon button (delete / move up / move down) for the edit sheet. */
+@Composable
+private fun EditRoundIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    tint: Color,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val c = NadiaTheme.colors
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .alpha(if (enabled) 1f else 0.35f)
+            .clip(CircleShape)
+            .background(c.glassSurface)
+            .border(0.75.dp, c.glassBorder, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -857,216 +952,326 @@ Text(
     if (showEditDialog) {
         var editedTitle by remember(recipe.id, showEditDialog) { mutableStateOf(recipe.title) }
         var editedNotes by remember(recipe.id, showEditDialog) { mutableStateOf(recipe.notes) }
+        // Amount/unit placeholders ("حسب الرغبة" / "غير محدد") become a truly empty
+        // field so the user can clear and type freely; blank is mapped back on save.
         val editedIngredients = remember(recipe.id, showEditDialog) {
-            mutableStateListOf<Ingredient>().apply { addAll(recipe.ingredients) }
+            mutableStateListOf<Ingredient>().apply {
+                addAll(
+                    recipe.ingredients.map { ing ->
+                        ing.copy(
+                            amount = ing.amount.trim()
+                                .takeUnless { it == "حسب الرغبة" || it == "غير محدد" || it == "none" } ?: "",
+                            unit = ing.unit.trim()
+                                .takeUnless { it == "غير محدد" || it == "none" } ?: ""
+                        )
+                    }
+                )
+            }
         }
         val editedSteps = remember(recipe.id, showEditDialog) {
-            mutableStateListOf<Step>().apply { addAll(recipe.steps) }
+            mutableStateListOf<Step>().apply { addAll(recipe.steps.sortedBy { it.order }) }
         }
-        val fieldColors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = EmeraldDark,
-            unfocusedTextColor = EmeraldDark,
-            focusedContainerColor = NadiaTheme.colors.background.copy(alpha = 0.85f),
-            unfocusedContainerColor = NadiaTheme.colors.background.copy(alpha = 0.72f),
-            focusedBorderColor = NadiaTheme.colors.accent,
-            unfocusedBorderColor = NadiaTheme.colors.divider,
-            focusedLabelColor = NadiaTheme.colors.accent,
-            unfocusedLabelColor = EmeraldSecondary,
-            cursorColor = NadiaTheme.colors.accent
-        )
+
+        val canSave = editedTitle.isNotBlank() &&
+            (editedIngredients.any { it.name.isNotBlank() } ||
+                editedSteps.any { it.description.isNotBlank() })
 
         Dialog(
             onDismissRequest = { showEditDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth(0.95f)
-                    .fillMaxHeight(0.88f)
-                    .imePadding(),
-                shape = RoundedCornerShape(28.dp),
-                color = NadiaTheme.colors.surface,
-                border = BorderStroke(0.5.dp, NadiaTheme.colors.glassBorder),
-                shadowElevation = 10.dp
-            ) {
-                Column(
+            Box(modifier = Modifier.fillMaxSize()) {
+                LiquidGlassBackdrop(animated = false, intensity = 0.9f)
+                LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 18.dp, vertical = 18.dp)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    cornerRadius = 26.dp,
+                    strong = true
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "تعديل الوصفة",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 21.sp,
-                            color = EmeraldDark
-                        )
-                        FrostedCircularIconButton(
-                            icon = Icons.Filled.Close,
-                            contentDescription = s.cancelButton,
-                            tint = EmeraldDark,
-                            size = 38.dp,
-                            iconSize = 18.dp,
-                            onClick = { showEditDialog = false }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-
                     Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp, vertical = 20.dp)
                     ) {
-                        OutlinedTextField(
-                            value = editedTitle,
-                            onValueChange = { editedTitle = it },
-                            label = { Text("اسم الوصفة") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        OutlinedTextField(
-                            value = editedNotes,
-                            onValueChange = { editedNotes = it },
-                            label = { Text("ملاحظات ماما") },
-                            minLines = 2,
-                            maxLines = 5,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        HorizontalDivider(color = NadiaTheme.colors.divider)
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(s.ingredientsTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
-                            TextButton(
-                                onClick = {
-                                    editedIngredients.add(Ingredient(name = "", amount = "حسب الرغبة", unit = ""))
-                                }
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, tint = EmeraldButton, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("إضافة مكوّن", color = EmeraldButton, fontWeight = FontWeight.Bold)
-                            }
+                            Text(
+                                s.editRecipeTitle,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 26.sp,
+                                color = EmeraldDark
+                            )
+                            FrostedCircularIconButton(
+                                icon = Icons.Filled.Close,
+                                contentDescription = s.cancelButton,
+                                tint = EmeraldDark,
+                                size = 40.dp,
+                                iconSize = 18.dp,
+                                onClick = { showEditDialog = false }
+                            )
                         }
+                        Spacer(modifier = Modifier.height(18.dp))
 
-                        editedIngredients.forEachIndexed { idx, ing ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = ing.name,
-                                    onValueChange = { editedIngredients[idx] = ing.copy(name = it) },
-                                    label = { Text("المكوّن") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = fieldColors,
-                                    modifier = Modifier.weight(1.3f)
-                                )
-                                OutlinedTextField(
-                                    value = if (ing.amount == "غير محدد") "" else ing.amount,
-                                    onValueChange = { editedIngredients[idx] = ing.copy(amount = it.ifBlank { "حسب الرغبة" }) },
-                                    label = { Text("الكمية") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = fieldColors,
-                                    modifier = Modifier.weight(0.9f)
-                                )
-                                IconButton(onClick = { editedIngredients.removeAt(idx) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "حذف", tint = HeartRed)
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = NadiaTheme.colors.divider)
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Text(s.stepsTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = EmeraldDark)
-                            TextButton(
-                                onClick = {
+                            EditGlassField(
+                                value = editedTitle,
+                                onValueChange = { editedTitle = it },
+                                label = s.recipeNameLabel,
+                                singleLine = true,
+                                fontSize = 19.sp
+                            )
+                            EditGlassField(
+                                value = editedNotes,
+                                onValueChange = { editedNotes = it },
+                                label = s.notesLabel,
+                                minLines = 3,
+                                maxLines = 6
+                            )
+
+                            EditSectionHeader(
+                                title = s.ingredientsTitle,
+                                addLabel = s.addIngredient,
+                                onAdd = {
+                                    editedIngredients.add(Ingredient(name = "", amount = "", unit = ""))
+                                }
+                            )
+                            editedIngredients.forEachIndexed { idx, ing ->
+                                LiquidGlassSurface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = 20.dp
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        EditGlassField(
+                                            value = ing.name,
+                                            onValueChange = {
+                                                editedIngredients[idx] = ing.copy(name = it)
+                                            },
+                                            label = s.ingredientsTitle,
+                                            singleLine = true
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            EditGlassField(
+                                                value = ing.amount,
+                                                // Keep exactly what is typed (empty stays
+                                                // empty); "حسب الرغبة" is applied on save.
+                                                onValueChange = {
+                                                    editedIngredients[idx] = ing.copy(amount = it)
+                                                },
+                                                label = s.quantityLabel,
+                                                placeholder = s.toTasteLabel,
+                                                singleLine = true,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            EditGlassField(
+                                                value = ing.unit,
+                                                onValueChange = {
+                                                    editedIngredients[idx] = ing.copy(unit = it)
+                                                },
+                                                label = s.unitLabel,
+                                                singleLine = true,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            EditRoundIconButton(
+                                                icon = Icons.Filled.Delete,
+                                                contentDescription = s.yesDeleteButton,
+                                                tint = HeartRed,
+                                                onClick = { editedIngredients.removeAt(idx) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            EditSectionHeader(
+                                title = s.stepsTitle,
+                                addLabel = s.addStep,
+                                onAdd = {
                                     editedSteps.add(Step(order = editedSteps.size + 1, description = ""))
                                 }
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, tint = EmeraldButton, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("إضافة خطوة", color = EmeraldButton, fontWeight = FontWeight.Bold)
-                            }
-                        }
-
-                        editedSteps.forEachIndexed { idx, step ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = step.description,
-                                    onValueChange = { editedSteps[idx] = step.copy(description = it) },
-                                    label = { Text("خطوة ${idx + 1}") },
-                                    minLines = 1,
-                                    maxLines = 4,
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = fieldColors,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton(onClick = { editedSteps.removeAt(idx) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "حذف", tint = HeartRed)
+                            )
+                            editedSteps.forEachIndexed { idx, step ->
+                                LiquidGlassSurface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = 20.dp
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.Top,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(top = 10.dp)
+                                                    .size(30.dp)
+                                                    .clip(CircleShape)
+                                                    .background(NadiaTheme.colors.accentSoft)
+                                                    .border(
+                                                        0.75.dp,
+                                                        NadiaTheme.colors.glassBorder,
+                                                        CircleShape
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    "${idx + 1}",
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = NadiaTheme.colors.accent
+                                                )
+                                            }
+                                            EditGlassField(
+                                                value = step.description,
+                                                onValueChange = {
+                                                    editedSteps[idx] = step.copy(description = it)
+                                                },
+                                                minLines = 2,
+                                                maxLines = 6,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.End,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            EditRoundIconButton(
+                                                icon = Icons.Filled.ExpandLess,
+                                                contentDescription = null,
+                                                tint = EmeraldSecondary,
+                                                enabled = idx > 0,
+                                                onClick = {
+                                                    val moved = editedSteps.removeAt(idx)
+                                                    editedSteps.add(idx - 1, moved)
+                                                }
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            EditRoundIconButton(
+                                                icon = Icons.Filled.ExpandMore,
+                                                contentDescription = null,
+                                                tint = EmeraldSecondary,
+                                                enabled = idx < editedSteps.lastIndex,
+                                                onClick = {
+                                                    val moved = editedSteps.removeAt(idx)
+                                                    editedSteps.add(idx + 1, moved)
+                                                }
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            EditRoundIconButton(
+                                                icon = Icons.Filled.Delete,
+                                                contentDescription = s.yesDeleteButton,
+                                                tint = HeartRed,
+                                                onClick = { editedSteps.removeAt(idx) }
+                                            )
+                                        }
+                                    }
                                 }
                             }
+                            Spacer(modifier = Modifier.height(4.dp))
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            if (editedTitle.isNotBlank()) {
-                                val cleanIngredients = editedIngredients
-                                    .map { it.copy(name = it.name.trim(), amount = it.amount.trim().ifBlank { "حسب الرغبة" }, unit = it.unit.trim()) }
-                                    .filter { it.name.isNotBlank() }
-                                val cleanSteps = editedSteps
-                                    .mapIndexedNotNull { i, st ->
-                                        val desc = st.description.trim()
-                                        if (desc.isNotBlank()) Step(order = i + 1, description = desc) else null
-                                    }
-                                onEdit(
-                                    recipe.copy(
-                                        title = editedTitle.trim(),
-                                        notes = editedNotes.trim(),
-                                        ingredients = cleanIngredients,
-                                        steps = cleanSteps
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(58.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(NadiaTheme.colors.glassSurface)
+                                    .border(
+                                        0.75.dp,
+                                        NadiaTheme.colors.glassBorder,
+                                        RoundedCornerShape(999.dp)
                                     )
+                                    .clickable { showEditDialog = false },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    s.cancelButton,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EmeraldSecondary
                                 )
-                                showEditDialog = false
                             }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(25.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NadiaTheme.colors.accent,
-                            contentColor = NadiaTheme.colors.onAccent
-                        )
-                    ) {
-                        Text("حفظ التعديلات", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Box(
+                                modifier = Modifier
+                                    .weight(2f)
+                                    .height(58.dp)
+                                    .alpha(if (canSave) 1f else 0.45f)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(
+                                                NadiaTheme.colors.accentDeep,
+                                                NadiaTheme.colors.accent
+                                            )
+                                        )
+                                    )
+                                    .clickable(enabled = canSave) {
+                                        val cleanIngredients = editedIngredients
+                                            .filter { it.name.isNotBlank() }
+                                            .map {
+                                                it.copy(
+                                                    name = it.name.trim(),
+                                                    amount = it.amount.trim()
+                                                        .ifBlank { "حسب الرغبة" },
+                                                    unit = it.unit.trim()
+                                                )
+                                            }
+                                        // Number only after filtering, so gaps left by
+                                        // removed/blank steps never reach the recipe.
+                                        val cleanSteps = editedSteps
+                                            .map { it.description.trim() }
+                                            .filter { it.isNotBlank() }
+                                            .mapIndexed { i, desc ->
+                                                Step(order = i + 1, description = desc)
+                                            }
+                                        onEdit(
+                                            recipe.copy(
+                                                title = editedTitle.trim(),
+                                                notes = editedNotes.trim(),
+                                                ingredients = cleanIngredients,
+                                                steps = cleanSteps
+                                            )
+                                        )
+                                        showEditDialog = false
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    s.saveChanges,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = NadiaTheme.colors.onAccent
+                                )
+                            }
+                        }
                     }
                 }
             }

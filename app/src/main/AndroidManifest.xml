@@ -28,7 +28,7 @@
         <!-- New 5 theme launcher aliases -->
         <activity-alias
             android:name=".MainActivityTerracotta"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_terracotta"
             android:roundIcon="@mipmap/ic_launcher_terracotta"
@@ -94,7 +94,7 @@
         <!-- Legacy aliases preserved for backward compatibility (disabled) -->
         <activity-alias
             android:name=".MainActivitySunset"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_sunset"
             android:roundIcon="@mipmap/ic_launcher_sunset"

@@ -1,6 +1,7 @@
 package com.example.nadiarecipes.data.repository
 
 import com.example.nadiarecipes.BuildConfig
+import com.example.nadiarecipes.ui.theme.AppLanguage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,15 +32,59 @@ class GeminiRepository private constructor(
         private const val PRIMARY_MODEL = "gemini-3.5-flash-lite"
         private const val FALLBACK_MODEL = "gemini-3.5-flash"
 
-        private val SYSTEM_INSTRUCTION = """
-            إنت بتسمع ست بيت مصرية بتحكي وصفتها بصوتها. طلّع الوصفة زي ما هي بالظبط: نفس المقادير ونفس الكلام اللي قالته، من غير ما تخترع أي حاجة.
-            رتّب الخطوات بالترتيب اللي تتطبخ بيه فعلًا، مش بترتيب الكلام. لو قالت تصحيح أو تفصيلة لخطوة قديمة في آخر الكلام — زي «بس المية لازم تكون على النار قبلها بربع ساعة» — حطها في مكانها الصح وسط الخطوات، مش في الآخر.
-            لو المقادير مش محددة اكتب «حسب الرغبة». سيب كلامها زي ما هو (مفرومة، مبشورة، على الفحم) من غير ترجمة لفصحى. خطوة واحدة لكل حركة، ولو الجملة فيها أكتر من حركة قسمها. لو حاجة مش واضحة استخدم 0 للدقايق و«حسب الرغبة» للكمية بدل ما تخمّن.
-            لو فيه أكتر من تسجيل، اسمعهم بالترتيب كأنهم كلام واحد متصل. أي حاجة قالتها ومش مقادير ولا خطوات (نصيحة، تحذير، كلام عيلة) حطها في notes.
-            وفي حقل transcript اكتب النص الحرفي الكامل لكل كلمة اتقالت في التسجيل باللهجة المصرية بالظبط من غير اختصار ولا تعديل.
-        """.trimIndent()
+        private fun languageName(language: AppLanguage): String = when (language) {
+            AppLanguage.AR -> "Arabic"
+            AppLanguage.EN -> "English"
+            AppLanguage.DE -> "German"
+            AppLanguage.RU -> "Russian"
+        }
 
-        private val USER_PROMPT = "استخرج الوصفة المنظمة من التسجيل الصوتي بالترتيب الفعلي للطبخ."
+        private fun toTasteLabel(language: AppLanguage): String = when (language) {
+            AppLanguage.AR -> "حسب الرغبة"
+            AppLanguage.EN -> "To taste"
+            AppLanguage.DE -> "Nach Gefühl"
+            AppLanguage.RU -> "По вкусу"
+        }
+
+        private fun ingredientFallback(language: AppLanguage): String = when (language) {
+            AppLanguage.AR -> "مكون"
+            AppLanguage.EN -> "Ingredient"
+            AppLanguage.DE -> "Zutat"
+            AppLanguage.RU -> "Ингредиент"
+        }
+
+        private fun titleFallback(language: AppLanguage): String = when (language) {
+            AppLanguage.AR -> "وصفة من التسجيل"
+            AppLanguage.EN -> "Recipe from recording"
+            AppLanguage.DE -> "Rezept aus der Aufnahme"
+            AppLanguage.RU -> "Рецепт из записи"
+        }
+
+        private fun systemInstruction(language: AppLanguage): String {
+            val uiLanguage = languageName(language)
+            val toTaste = toTasteLabel(language)
+            val arabicDialectNote = if (language == AppLanguage.AR) {
+                "بما إن لغة الواجهة هي العربية، سيب كلامها باللهجة المصرية زي ما هو (مفرومة، مبشورة، على الفحم) من غير ترجمة لفصحى."
+            } else {
+                "ترجم محتوى الوصفة بأمانة إلى $uiLanguage من غير ما تغيّر المقادير أو المعنى، وسيب أي مصطلح أكل مالوش مقابل واضح زي ما هو."
+            }
+            return """
+            إنت بتسمع ست بيت مصرية بتحكي وصفتها بصوتها. طلّع الوصفة زي ما هي بالظبط: نفس المقادير ونفس الكلام اللي قالته، من غير ما تخترع أي حاجة.
+            لغة الواجهة هي $uiLanguage: اكتب كل حقول title وingredients (name وquantity وunit وnote) وsteps وnotes وrejectionReason بلغة الواجهة ($uiLanguage) فقط. $arabicDialectNote
+            أما حقل transcript فاكتب فيه النص الحرفي الكامل لكل كلمة اتقالت في التسجيل بلغة الكلام الأصلية ولهجتها بالظبط، من غير ترجمة ولا اختصار ولا تعديل، مهما كانت لغة الواجهة.
+            أول حاجة حدّد isRecipe: حطها true بس لو التسجيل فعلًا وصفة أكل أو طريقة طبخ فيها مكونات أو خطوات تحضير أكل. لو التسجيل مش وصفة أكل/طريقة طبخ — كلام عادي، أخبار، مكالمة، دردشة، أو ضوضاء/صمت — حط isRecipe=false، واكتب في rejectionReason سبب الرفض باختصار بلغة الواجهة، وسيب title وnotes فاضيين، وservings وprepMinutes وcookMinutes بصفر، وingredients وsteps فاضيين تمامًا. ممنوع منعًا باتًا في الحالة دي تخترع أي مقادير أو مكونات أو خطوات أو تحوّل الكلام العادي لوصفة. الـ transcript بس هو اللي يفضل حرفيًا بلغة الكلام الأصلية (وفاضي لو مفيش كلام أصلًا).
+            لو isRecipe=true سيب rejectionReason فاضي، ورتّب الخطوات بالترتيب اللي تتطبخ بيه فعلًا، مش بترتيب الكلام. لو قالت تصحيح أو تفصيلة لخطوة قديمة في آخر الكلام — زي «بس المية لازم تكون على النار قبلها بربع ساعة» — حطها في مكانها الصح وسط الخطوات، مش في الآخر.
+            لو المقادير مش محددة اكتب «$toTaste». خطوة واحدة لكل حركة، ولو الجملة فيها أكتر من حركة قسمها. لو حاجة مش واضحة استخدم 0 للدقايق و«$toTaste» للكمية بدل ما تخمّن.
+            لو فيه أكتر من تسجيل، اسمعهم بالترتيب كأنهم كلام واحد متصل. أي حاجة قالتها ومش مقادير ولا خطوات (نصيحة، تحذير، كلام عيلة) حطها في notes بلغة الواجهة.
+        """.trimIndent()
+        }
+
+        private fun userPrompt(language: AppLanguage): String =
+            "استخرج الوصفة المنظمة من التسجيل الصوتي بالترتيب الفعلي للطبخ. " +
+                "Write title, ingredients, steps, notes and rejectionReason in ${languageName(language)} " +
+                "(the interface language), but keep transcript verbatim in the original spoken language " +
+                "without any translation. If the recording is not a food recipe / cooking method, " +
+                "set isRecipe=false with empty ingredients and steps and do not invent anything."
 
         fun getInstance(): GeminiRepository {
             return INSTANCE ?: synchronized(this) {
@@ -89,6 +134,8 @@ class GeminiRepository private constructor(
         return JSONObject().apply {
             put("type", "OBJECT")
             put("properties", JSONObject().apply {
+                put("isRecipe", JSONObject().put("type", "BOOLEAN"))
+                put("rejectionReason", JSONObject().put("type", "STRING"))
                 put("title", JSONObject().put("type", "STRING"))
                 put("servings", JSONObject().put("type", "INTEGER"))
                 put("prepMinutes", JSONObject().put("type", "INTEGER"))
@@ -107,6 +154,8 @@ class GeminiRepository private constructor(
             put(
                 "required",
                 JSONArray()
+                    .put("isRecipe")
+                    .put("rejectionReason")
                     .put("title")
                     .put("servings")
                     .put("prepMinutes")
@@ -119,10 +168,13 @@ class GeminiRepository private constructor(
         }
     }
 
-    suspend fun processAudioToRecipe(audioFile: File): Result =
-        processAudioPartsToRecipe(listOf(audioFile))
+    suspend fun processAudioToRecipe(audioFile: File, language: AppLanguage): Result =
+        processAudioPartsToRecipe(listOf(audioFile), language)
 
-    suspend fun processAudioPartsToRecipe(audioFiles: List<File>): Result = withContext(ioDispatcher) {
+    suspend fun processAudioPartsToRecipe(
+        audioFiles: List<File>,
+        language: AppLanguage
+    ): Result = withContext(ioDispatcher) {
         try {
             val apiKey = BuildConfig.GEMINI_API_KEY
             if (apiKey.isBlank() || apiKey == "YOUR_GEMINI_API_KEY") {
@@ -149,11 +201,15 @@ class GeminiRepository private constructor(
             var lastError = "السيرفر عليه ضغط لحظي، جرّب تاني بعد ثواني."
 
             for ((index, model) in models.withIndex()) {
-                val res = requestWithModel(model, apiKey, encodedParts)
+                val res = requestWithModel(model, apiKey, encodedParts, language)
                 if (res is Result.Success) {
                     return@withContext res
                 }
                 val errMsg = (res as Result.Error).message
+                // NOT_RECIPE is a definitive verdict, never a parse_retry / fallback case.
+                if (errMsg.startsWith("NOT_RECIPE:")) {
+                    return@withContext res
+                }
                 val lower = errMsg.lowercase()
                 val shouldRetryOnFallback =
                     index == 0 && (
@@ -183,7 +239,8 @@ class GeminiRepository private constructor(
     private fun requestWithModel(
         model: String,
         apiKey: String,
-        encodedAudioParts: List<Pair<String, String>>
+        encodedAudioParts: List<Pair<String, String>>,
+        language: AppLanguage
     ): Result {
         return try {
             val requestJson = JSONObject().apply {
@@ -191,12 +248,12 @@ class GeminiRepository private constructor(
                     "systemInstruction",
                     JSONObject().put(
                         "parts",
-                        JSONArray().put(JSONObject().put("text", SYSTEM_INSTRUCTION))
+                        JSONArray().put(JSONObject().put("text", systemInstruction(language)))
                     )
                 )
 
                 val partsArray = JSONArray().apply {
-                    put(JSONObject().put("text", USER_PROMPT))
+                    put(JSONObject().put("text", userPrompt(language)))
                     for ((mimeType, base64Audio) in encodedAudioParts) {
                         put(
                             JSONObject().put(
@@ -261,16 +318,27 @@ class GeminiRepository private constructor(
                 return try {
                     val recipeJson = JSONObject(text)
 
+                    if (!recipeJson.has("isRecipe")) {
+                        return Result.Error("parse_retry")
+                    }
+                    if (!recipeJson.optBoolean("isRecipe", false)) {
+                        val reason = recipeJson.optString("rejectionReason", "").trim()
+                            .ifBlank { "The recording is not a food recipe." }
+                        return Result.Error("NOT_RECIPE: $reason")
+                    }
+
                     val ingredientsJson = recipeJson.optJSONArray("ingredients") ?: JSONArray()
                     val ingredientsList = mutableListOf<Map<String, Any>>()
                     for (i in 0 until ingredientsJson.length()) {
                         val ing = ingredientsJson.getJSONObject(i)
-                        val qty = ing.optString("quantity", "حسب الرغبة").ifBlank { "حسب الرغبة" }
+                        val qty = ing.optString("quantity", toTasteLabel(language))
+                            .ifBlank { toTasteLabel(language) }
                         val unit = ing.optString("unit", "").trim()
                         val note = ing.optString("note", "").trim()
                         ingredientsList.add(
                             mapOf(
-                                "name" to ing.optString("name", "مكون"),
+                                "name" to ing.optString("name", ingredientFallback(language))
+                                    .ifBlank { ingredientFallback(language) },
                                 "amount" to qty,
                                 "unit" to unit,
                                 "note" to note
@@ -306,7 +374,8 @@ class GeminiRepository private constructor(
                     }
 
                     val resultMap = mapOf<String, Any>(
-                        "title" to recipeJson.optString("title", "وصفة من التسجيل").ifBlank { "وصفة من التسجيل" },
+                        "title" to recipeJson.optString("title", titleFallback(language))
+                            .ifBlank { titleFallback(language) },
                         "servings" to recipeJson.optInt("servings", 0),
                         "prepMinutes" to recipeJson.optInt("prepMinutes", 0),
                         "cookMinutes" to recipeJson.optInt("cookMinutes", 0),
@@ -314,7 +383,8 @@ class GeminiRepository private constructor(
                         "steps" to stepsList,
                         "transcript" to recipeJson.optString("transcript", ""),
                         "notes" to recipeJson.optString("notes", ""),
-                        "isRecipe" to true
+                        "isRecipe" to true,
+                        "rejectionReason" to recipeJson.optString("rejectionReason", "")
                     )
                     Result.Success(resultMap)
                 } catch (_: Exception) {

@@ -116,7 +116,20 @@ data class AppStrings(
     val readyListen: String,
     val copyCode: String,
     val shareCodeLabel: String,
-    val codeLabel: String
+    val codeLabel: String,
+    val notRecipeText: String,
+    val editRecipeTitle: String,
+    val recipeNameLabel: String,
+    val notesLabel: String,
+    val ingredientsLabel: String,
+    val addIngredient: String,
+    val addStep: String,
+    val saveChanges: String,
+    val stepLabel: String,
+    val quantityLabel: String,
+    val unitLabel: String,
+    val discardChangesTitle: String,
+    val discardChangesText: String
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {
@@ -215,7 +228,20 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         copyCode = "نسخ الكود",
         shareCodeLabel = "مشاركة الكود",
         codeLabel = "الكود",
-        designChangedToast = "اتغيّر المظهر"
+        designChangedToast = "اتغيّر المظهر",
+        notRecipeText = "ده مش وصفة أكل — التسجيل أو النص ده مش طريقة طبخ، فمحفظناهوش كوصفة. جرّب تسجّل أو تكتب وصفة.",
+        editRecipeTitle = "تعديل الوصفة",
+        recipeNameLabel = "اسم الوصفة",
+        notesLabel = "ملاحظات",
+        ingredientsLabel = "المكونات",
+        addIngredient = "ضيف مكون",
+        addStep = "ضيف خطوة",
+        saveChanges = "احفظ التعديلات",
+        stepLabel = "خطوة",
+        quantityLabel = "الكمية",
+        unitLabel = "الوحدة",
+        discardChangesTitle = "تسيب التعديلات؟",
+        discardChangesText = "التعديلات اللي عملتها مش هتتحفظ."
     )
 
     AppLanguage.EN -> AppStrings(
@@ -313,7 +339,20 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         copyCode = "Copy code",
         shareCodeLabel = "Share code",
         codeLabel = "Code",
-        designChangedToast = "Theme updated"
+        designChangedToast = "Theme updated",
+        notRecipeText = "This isn't a food recipe — the recording or text doesn't describe cooking, so it wasn't saved as a recipe. Try recording or writing a recipe.",
+        editRecipeTitle = "Edit recipe",
+        recipeNameLabel = "Recipe name",
+        notesLabel = "Notes",
+        ingredientsLabel = "Ingredients",
+        addIngredient = "Add ingredient",
+        addStep = "Add step",
+        saveChanges = "Save changes",
+        stepLabel = "Step",
+        quantityLabel = "Quantity",
+        unitLabel = "Unit",
+        discardChangesTitle = "Discard changes?",
+        discardChangesText = "Your changes won't be saved."
     )
 
     // Casual everyday spoken German (Umgangssprache)
@@ -412,7 +451,20 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         copyCode = "Code kopieren",
         shareCodeLabel = "Code teilen",
         codeLabel = "Code",
-        designChangedToast = "Design geändert"
+        designChangedToast = "Design geändert",
+        notRecipeText = "Das ist kein Rezept — die Aufnahme oder der Text beschreibt kein Kochen, deshalb wurde nix als Rezept gespeichert. Versuch's mit einem Rezept.",
+        editRecipeTitle = "Rezept bearbeiten",
+        recipeNameLabel = "Name vom Rezept",
+        notesLabel = "Notizen",
+        ingredientsLabel = "Zutaten",
+        addIngredient = "Zutat hinzufügen",
+        addStep = "Schritt hinzufügen",
+        saveChanges = "Änderungen speichern",
+        stepLabel = "Schritt",
+        quantityLabel = "Menge",
+        unitLabel = "Einheit",
+        discardChangesTitle = "Änderungen verwerfen?",
+        discardChangesText = "Deine Änderungen werden nicht gespeichert."
     )
 
     AppLanguage.RU -> AppStrings(
@@ -510,7 +562,20 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         copyCode = "Скопировать код",
         shareCodeLabel = "Поделиться кодом",
         codeLabel = "Код",
-        designChangedToast = "Тема изменена"
+        designChangedToast = "Тема изменена",
+        notRecipeText = "Это не рецепт — запись или текст не описывает приготовление еды, поэтому он не был сохранён как рецепт. Попробуйте записать или написать рецепт.",
+        editRecipeTitle = "Изменить рецепт",
+        recipeNameLabel = "Название рецепта",
+        notesLabel = "Заметки",
+        ingredientsLabel = "Ингредиенты",
+        addIngredient = "Добавить ингредиент",
+        addStep = "Добавить шаг",
+        saveChanges = "Сохранить изменения",
+        stepLabel = "Шаг",
+        quantityLabel = "Количество",
+        unitLabel = "Единица",
+        discardChangesTitle = "Отбросить изменения?",
+        discardChangesText = "Ваши изменения не будут сохранены."
     )
 }
 

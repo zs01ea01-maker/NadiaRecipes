@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.example.nadiarecipes.data.model.Recipe
 import com.example.nadiarecipes.data.sync.FamilySyncManager
 import com.example.nadiarecipes.ui.components.DishSketch
+import com.example.nadiarecipes.ui.components.GlassNotificationButton
 import com.example.nadiarecipes.ui.components.GlassSettingsButton
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
@@ -135,10 +136,19 @@ fun MainScreenContent(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    GlassSettingsButton(
-                        onClick = onOpenSettings,
-                        contentDescription = s.moreTitle
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        GlassNotificationButton(
+                            onClick = onOpenNotifications,
+                            hasUnread = hasUnreadNotifications
+                        )
+                        GlassSettingsButton(
+                            onClick = onOpenSettings,
+                            contentDescription = s.moreTitle
+                        )
+                    }
                 }
             }
 
