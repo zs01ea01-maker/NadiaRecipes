@@ -72,8 +72,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.nadiarecipes.data.model.Recipe
-import com.example.nadiarecipes.ui.components.DishSketch
-import com.example.nadiarecipes.ui.components.RecipeArtwork
 import com.example.nadiarecipes.ui.components.FrostedCircularIconButton
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
 import com.example.nadiarecipes.ui.components.LiquidGlassSurface
@@ -379,8 +377,7 @@ fun RecipeDetailScreen(
     onFavoriteToggle: (Recipe) -> Unit,
     onBack: () -> Unit,
     allRecipes: List<Recipe> = emptyList(),
-    onOpenRecipe: (Recipe) -> Unit = {},
-    onRetryDishImage: (Recipe) -> Unit = {}
+    onOpenRecipe: (Recipe) -> Unit = {}
 ) {
     val context = LocalContext.current
     val s = LocalAppStrings.current
@@ -589,7 +586,7 @@ fun RecipeDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(22.dp, 12.dp, 22.dp, 124.dp)
             ) {
-                // Hero (v13): big pencil sketch, centered title, author, meta line
+                // Hero: centered title, author, meta line (no dish artwork)
                 item {
                     Column(
                         modifier = Modifier
@@ -598,62 +595,6 @@ fun RecipeDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        when {
-                            recipe.imageStatus == "ready" && !recipe.imageFilePath.isNullOrBlank() -> {
-                                RecipeArtwork(
-                                    recipe = recipe,
-                                    modifier = Modifier.size(220.dp),
-                                    cornerRadius = 30.dp
-                                )
-                            }
-                            recipe.imageStatus == "failed" -> {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    DishSketch(title = displayRecipe.title, modifier = Modifier.size(158.dp))
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = s.dishImageFailed,
-                                        fontSize = 14.sp,
-                                        color = EmeraldSecondary,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    TextButton(onClick = { onRetryDishImage(recipe) }) {
-                                        Text(text = s.retryDishImage, fontSize = 15.sp, color = EmeraldButton)
-                                    }
-                                }
-                            }
-                            else -> {
-                                // AI image is being drawn in the background.
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                                    modifier = Modifier
-                                        .size(220.dp)
-                                        .clip(RoundedCornerShape(30.dp))
-                                        .background(NadiaTheme.colors.surface.copy(alpha = 0.45f))
-                                        .border(
-                                            1.dp,
-                                            NadiaTheme.colors.glassBorder,
-                                            RoundedCornerShape(30.dp)
-                                        )
-                                        .padding(24.dp)
-                                ) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(44.dp),
-                                        strokeWidth = 3.dp,
-                                        color = EmeraldButton
-                                    )
-                                    Text(
-                                        text = s.drawingDishImage,
-                                        fontSize = 16.sp,
-                                        color = EmeraldSecondary,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                    )
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
                         Text(
                             text = displayRecipe.title,
                             fontSize = 34.sp,

@@ -44,8 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.nadiarecipes.data.model.Recipe
 import com.example.nadiarecipes.data.sync.FamilySyncManager
-import com.example.nadiarecipes.ui.components.DishSketch
-import com.example.nadiarecipes.ui.components.RecipeArtwork
 import com.example.nadiarecipes.ui.components.GlassNotificationButton
 import com.example.nadiarecipes.ui.components.GlassSettingsButton
 import com.example.nadiarecipes.ui.components.LiquidGlassBackdrop
@@ -311,8 +309,6 @@ fun MainScreenContent(
                                 .padding(vertical = 44.dp, horizontal = 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            DishSketch(title = s.appName, modifier = Modifier.size(84.dp))
-                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = if (searchQuery.isBlank()) s.emptyRecipes else s.emptySearch,
                                 color = c.textSecondary,
@@ -410,8 +406,6 @@ private fun FavoriteShelfCard(
                     .padding(horizontal = 10.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                RecipeArtwork(recipe = recipe, modifier = Modifier.size(72.dp))
-                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = recipe.title,
                     color = c.textPrimary,
@@ -482,8 +476,6 @@ fun RecipeRowItem(
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RecipeArtwork(recipe = recipe, modifier = Modifier.size(52.dp))
-        Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = recipe.title,
